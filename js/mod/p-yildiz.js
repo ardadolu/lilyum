@@ -1,0 +1,32 @@
+// Yıldız Haritası Posteri: seçilen tarih/saat ve şehirde gökyüzü (parlak yıldızlar + takımyıldız çizgileri), yerel hesapla. Poster olarak indir/gönder.
+(() => {
+  const ST = { Sirius:[6.752, -16.716, -1.46], Canopus:[6.399, -52.696, -.74], Arcturus:[14.261, 19.182, -.05], Vega:[18.616, 38.784, .03], Capella:[5.278, 45.998, .08], Rigel:[5.242, -8.202, .13], Procyon:[7.655, 5.225, .34], Betelgeuse:[5.919, 7.407, .5],
+    Altair:[19.846, 8.868, .77], Aldebaran:[4.599, 16.509, .85], Antares:[16.49, -26.432, 1], Spica:[13.42, -11.161, 1.04], Pollux:[7.755, 28.026, 1.14], Fomalhaut:[22.961, -29.622, 1.16], Deneb:[20.69, 45.28, 1.25], Regulus:[10.139, 11.967, 1.35], Castor:[7.577, 31.888, 1.58],
+    Bellatrix:[5.419, 6.35, 1.64], Elnath:[5.438, 28.608, 1.65], Alnilam:[5.604, -1.202, 1.69], Alnitak:[5.679, -1.943, 1.74], Mintaka:[5.533, -.299, 2.23], Saiph:[5.796, -9.67, 2.07], Polaris:[2.53, 89.264, 1.98], Dubhe:[11.062, 61.751, 1.79], Merak:[11.031, 56.382, 2.37],
+    Phecda:[11.897, 53.695, 2.44], Megrez:[12.257, 57.033, 3.31], Alioth:[12.9, 55.96, 1.77], Mizar:[13.399, 54.925, 2.27], Alkaid:[13.792, 49.313, 1.86], Schedar:[.675, 56.537, 2.24], Caph:[.153, 59.15, 2.28], GammaCas:[.945, 60.717, 2.47], Ruchbah:[1.43, 60.235, 2.68], Segin:[1.907, 63.67, 3.37],
+    Mirfak:[3.405, 49.861, 1.79], Algol:[3.136, 40.956, 2.12], Alpheratz:[.14, 29.091, 2.06], Hamal:[2.12, 23.462, 2], Denebola:[11.818, 14.572, 2.14], Alphard:[9.46, -8.659, 2], Rasalhague:[17.582, 12.56, 2.08], Shaula:[17.56, -37.104, 1.62], Albireo:[19.512, 27.96, 3.05], Sadr:[20.37, 40.257, 2.23], Gienah:[20.77, 33.97, 2.48], DeltaCyg:[19.75, 45.131, 2.87] };
+  const LINES = [['Betelgeuse', 'Bellatrix'], ['Bellatrix', 'Mintaka'], ['Mintaka', 'Alnilam'], ['Alnilam', 'Alnitak'], ['Alnitak', 'Saiph'], ['Mintaka', 'Rigel'], ['Betelgeuse', 'Alnitak'], ['Dubhe', 'Merak'], ['Merak', 'Phecda'], ['Phecda', 'Megrez'], ['Megrez', 'Dubhe'], ['Megrez', 'Alioth'], ['Alioth', 'Mizar'], ['Mizar', 'Alkaid'],
+    ['Segin', 'Ruchbah'], ['Ruchbah', 'GammaCas'], ['GammaCas', 'Schedar'], ['Schedar', 'Caph'], ['Deneb', 'Sadr'], ['Sadr', 'Albireo'], ['Gienah', 'Sadr'], ['Sadr', 'DeltaCyg'], ['Castor', 'Pollux']];
+  const rad = Math.PI / 180;
+  const altaz = (raH, decD, date, lat, lng) => { const D = date.getTime() / 864e5 - 10957.5, gmst = (18.697374558 + 24.06570982441908 * D) % 24, lst = (gmst + lng / 15 + 48) % 24, H = (lst - raH) * 15 * rad, d = decD * rad, p = lat * rad;
+    const alt = Math.asin(Math.sin(p) * Math.sin(d) + Math.cos(p) * Math.cos(d) * Math.cos(H)), az = Math.atan2(-Math.sin(H), Math.tan(d) * Math.cos(p) - Math.sin(p) * Math.cos(H)); return [alt / rad, az]; };
+  function open(){
+    openPage('✨ Yıldız Haritası', body => {
+      body.innerHTML = `<div class="stack"><input type="datetime-local" id="yzT"><div class="seg" id="yzC">${['arda', 'yagmur'].map((u, i) => `<button data-u="${u}" class="${i ? '' : 'on'}">${esc(USERS[u].city)}</button>`).join('')}</div><input id="yzL" maxlength="40" placeholder="Başlık (ör. İlk buluştuğumuz gece)"><button class="btn pink full" id="yzGo">Haritayı çiz</button></div><div id="paOut"></div>`;
+      let city = 'arda'; $('#yzC', body).onclick = e => { const b = e.target.closest('[data-u]'); if (b) { city = b.dataset.u; $$('#yzC button', body).forEach(y => y.classList.toggle('on', y === b)); } };
+      const c0 = ((S.special || {}).core || {}).together; $('#yzT', body).value = c0 ? c0 + 'T21:00' : new Date(now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+      $('#yzGo', body).onclick = () => { const v = $('#yzT', body).value; if (!v) return; const date = new Date(v), U = USERS[city], W = 1500, H = 2000, R0 = 620, cx = W / 2, cy = 720, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+        x.fillStyle = '#0b1230'; x.fillRect(0, 0, W, H); x.save(); x.beginPath(); x.arc(cx, cy, R0, 0, 7); x.clip(); const g = x.createRadialGradient(cx, cy, 0, cx, cy, R0); g.addColorStop(0, '#16224d'); g.addColorStop(1, '#070b1f'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+        const P = {}; Object.entries(ST).forEach(([n, [ra, de, mg]]) => { const [alt, az] = altaz(ra, de, date, U.lat, U.lng); if (alt < 0) return; const r = (90 - alt) / 90 * R0; P[n] = [cx - r * Math.sin(az), cy - r * Math.cos(az), mg]; });
+        for (let i = 0; i < 900; i++) { const a = Math.random() * 7, r = Math.sqrt(Math.random()) * R0; x.fillStyle = `rgba(255,255,255,${Math.random() * .5})`; x.fillRect(cx + r * Math.cos(a), cy + r * Math.sin(a), 1.4, 1.4); }
+        x.strokeStyle = 'rgba(160,190,255,.55)'; x.lineWidth = 2; LINES.forEach(([a, b]) => { if (P[a] && P[b]) { x.beginPath(); x.moveTo(P[a][0], P[a][1]); x.lineTo(P[b][0], P[b][1]); x.stroke(); } });
+        Object.values(P).forEach(([px, py, mg]) => { const s = Math.max(2, 9 - mg * 2.4); x.fillStyle = '#fff'; x.shadowColor = '#bcd2ff'; x.shadowBlur = s * 2; x.beginPath(); x.arc(px, py, s, 0, 7); x.fill(); }); x.shadowBlur = 0; x.restore();
+        x.strokeStyle = '#d9c38a'; x.lineWidth = 4; x.beginPath(); x.arc(cx, cy, R0 + 14, 0, 7); x.stroke(); x.fillStyle = '#d9c38a'; x.font = '600 30px system-ui'; x.textAlign = 'center'; x.fillText('K', cx, cy - R0 - 30); x.fillText('G', cx, cy + R0 + 52); x.fillText('D', cx - R0 - 40, cy + 10); x.fillText('B', cx + R0 + 40, cy + 10);
+        x.fillStyle = '#fff'; x.font = '700 92px "Dancing Script", cursive'; x.fillText($('#yzL', body).value.trim() || `${nameOf('arda')} & ${nameOf('yagmur')}`, cx, 1560); x.font = '500 38px system-ui'; x.fillStyle = '#d9c38a';
+        x.fillText(date.toLocaleString('tr-TR', { day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' }), cx, 1650); x.fillText(`${U.city} · ${U.lat.toFixed(2)}°K ${U.lng.toFixed(2)}°D`, cx, 1710);
+        c.toBlob(bl => { const u = URL.createObjectURL(bl); $('#paOut', body).innerHTML = `<img src="${u}" alt="" style="width:100%;border-radius:14px;margin-top:10px"><div class="row2" style="margin-top:8px"><button class="btn pink" id="yzS">Sohbete gönder</button><button class="btn sec" id="yzD">Kaydet</button></div>`;
+          $('#yzS', body).onclick = () => sendImageFile(new File([bl], 'yildiz-haritasi.jpg', { type:'image/jpeg' })); $('#yzD', body).onclick = () => saveMedia(u, 'lilyum-yildiz-haritasi'); }, 'image/jpeg', .93); };
+    });
+  }
+  LILY.register('p-yildiz', { open, _t:{ altaz } });
+})();
