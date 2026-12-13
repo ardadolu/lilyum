@@ -1,24 +1,39 @@
-// Lilyum – service worker (çevrimdışı açılış + kapalıyken bildirim)
-const CACHE = 'dumanla-v21';
-const ASSETS = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
+// Lilyum – service worker (çevrimdışı açılış + kapalıyken bildirim + sürüm güncelleme)
+const VERSION = '2.0.0-asama1';
+const CACHE = 'lilyum-' + VERSION;
+const CDN_CACHE = 'lilyum-cdn-v1';
+const ASSETS = ['./', './index.html', './manifest.json', './css/app.css', './js/app.js', './js/boot.js',
+  './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
+// /test/ altında çalışıyorsa test odası kullanılır
+const TEST = /\/test\/$/.test(new URL(self.registration.scope).pathname);
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // Eksik dosya kurulumu bozmasın diye tek tek eklenir. Yeni sürüm kullanıcı "Yenile" deyince devreye girer.
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(ASSETS.map(a => c.add(new Request(a, { cache: 'reload' })).catch(() => {})))));
 });
+self.addEventListener('message', e => { if (e.data === 'skipWaiting') self.skipWaiting(); });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== CDN_CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-// Yalnızca kendi dosyalarımız: önce ağ, olmazsa önbellek. Firebase/Cloudinary isteklerine dokunulmaz.
+
 self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  const req = e.request; if (req.method !== 'GET') return;
+  const u = new URL(req.url);
+  // Firebase kütüphanesi (sürümü sabit, SRI ile doğrulanıyor): önbellekten — internet yokken de uygulama açılır
+  if ((u.hostname === 'cdn.jsdelivr.net' || u.hostname === 'unpkg.com') && /firebase@9\.23\.0/.test(u.pathname)) {
+    e.respondWith(caches.open(CDN_CACHE).then(c => c.match(req).then(hit => hit || fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; }))));
+    return;
+  }
+  if (u.origin !== location.origin) return; // Firebase / Cloudinary / diğer isteklere dokunulmaz
+  // Kendi dosyalarımız: önce ağ (her zaman en güncel), olmazsa önbellek
   e.respondWith(
-    fetch(e.request).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); return r; })
-      .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
+    fetch(req).then(r => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(req, cp)); } return r; })
+      .catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
   );
 });
+
 // Uygulama kapalıyken gelen mesaj bildirimi → karşı tarafta "iletildi" (gri çift tik)
-const FB = { key:'AIzaSyBwlRsuR43k7OPmcQiF3Ou__2GZOaO3WRk', db:'https://dumanlahaberlesme-58b89-default-rtdb.europe-west1.firebasedatabase.app', room:'arda_yagmur_gizli_oda_749182' };
+const FB = { key:'AIzaSyBwlRsuR43k7OPmcQiF3Ou__2GZOaO3WRk', db:'https://dumanlahaberlesme-58b89-default-rtdb.europe-west1.firebasedatabase.app', room:'arda_yagmur_gizli_oda_749182' + (TEST ? '_test' : '') };
 function authUser(){
   return new Promise(res => {
     let r; try { r = indexedDB.open('firebaseLocalStorageDb'); } catch (e) { return res(null); }
@@ -58,18 +73,23 @@ self.addEventListener('push', e => {
     body: d.body || 'Yeni bir şey var 💌',
     tag,
     renotify: true,
-    icon: 'icons/icon-192.png',
-    badge: 'icons/icon-192.png',
+    icon: 'icons/icon-192.png?v=2',
+    badge: 'icons/icon-192.png?v=2',
     vibrate: tag === 'call' ? [400, 200, 400, 200, 400] : [100, 50, 100],
     requireInteraction: tag === 'call',
-    data: { url: d.url || './' }
+    timestamp: Date.now(),
+    data: { url: d.url || './', tag }
   })]));
 });
+// Bildirime dokununca: açık uygulama varsa öne getir ve ilgili yere götür, yoksa o yerle aç
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || './';
+  const data = e.notification.data || {}, tag = data.tag || '';
+  const target = new URL(data.url || './', self.registration.scope);
+  if (tag) target.searchParams.set('go', tag);
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
-    for (const c of cs) if ('focus' in c) return c.focus();
-    return self.clients.openWindow(url);
+    const mine = cs.filter(c => c.url.startsWith(self.registration.scope));
+    for (const c of mine) if ('focus' in c) { c.postMessage({ type: 'notif', tag }); return c.focus(); }
+    return self.clients.openWindow(target.href);
   }));
 });
