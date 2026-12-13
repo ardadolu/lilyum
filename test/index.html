@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png?v=2">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=2">
+<meta name="apple-mobile-web-app-title" content="Lilyum">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Lilyum</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://*.firebasedatabase.app https://*.firebaseio.com https://www.youtube.com https://s.ytimg.com https://itunes.apple.com; connect-src 'self' https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.cloudinary.com https://res.cloudinary.com https://api.giphy.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://noembed.com https://*.workers.dev https://cdn.jsdelivr.net https://unpkg.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://dumanlahaberlesme-58b89.firebaseapp.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script src="https://cdn.jsdelivr.net/npm/firebase@9.23.0/firebase-app-compat.js" integrity="sha384-ajMUFBUFMCyjh8uxJg6bkGcKe9RTolyjwbxB3yES0QQMenP3Oztj/W9vA2SJPcIh" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@9.23.0/firebase-database-compat.js" integrity="sha384-f6/UpzjTjIXASlp20cArQsaRh1EvHVJd5kegy/gYR9W2D0a32TnEqUEiW4Zm/5O0" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@9.23.0/firebase-auth-compat.js" integrity="sha384-xD1t9dGSVKobUztxDkv6xUI0H4AnFz0NxwlgDJJ7FDlblG9xxr1Z9iauCZuJYj6p" crossorigin="anonymous"></script>
+<script src="js/boot.js"></script>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- GİRİŞ -->
+  <section id="login" class="view active">
+    <div class="login-box">
+      <img class="logo-img" src="icons/icon-192.png?v=2" alt="Lilyum" width="84" height="84">
+      <h1>Lilyum</h1>
+      <p class="mut">Sadece ikimiz için.</p>
+      <form id="loginForm" autocomplete="on">
+        <input id="lu" placeholder="Kullanıcı adı" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+        <input id="lp" type="password" placeholder="Şifre" autocomplete="current-password">
+        <button class="btn full" type="submit">Giriş Yap</button>
+        <div id="lerr" class="err"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ANA HUB -->
+  <section id="hub" class="view">
+    <header class="topbar">
+      <div class="brand">Lilyum<small id="hubWho"></small></div>
+      <div class="top-actions"><span id="topActions"></span><button id="logoutBtn" class="btn ghost sm">Çıkış Yap</button></div>
+    </header>
+    <div class="hub-scroll">
+      <div class="net-bar hub-net hidden">📴 Çevrimdışısın — mesajlar kuyruğa alınır</div>
+      <div class="notes-bar" id="notesBar"></div>
+      <div class="card bday-card hidden" id="bdayCard"></div>
+      <div class="section-title">Mesajlar</div>
+      <div class="chat-row" id="chatRow"></div>
+      <div class="card os-wrap" id="ourSongCard"></div>
+      <div id="recapCard"></div>
+      <div class="card hidden" id="backupCard"></div>
+      <div class="card" id="aynianCard"></div>
+      <div class="card hidden" id="otdCard"></div>
+      <div class="card voice-card" id="voiceCard"></div>
+      <div class="section-title" id="secTogether">Birlikte</div>
+      <div class="games-grid" id="togetherGrid"></div>
+      <div class="section-title" id="secGames">Ortak Oyun Merkezi</div>
+      <div class="games-grid" id="gamesGrid">
+        <button class="game-tile" data-game="chess"><span class="gi">♟️</span><b>Canlı Satranç</b><small>Tam kurallı · canlı</small></button>
+        <button class="game-tile" data-game="sos"><span class="gi">⭕❌</span><b>SOS / XOX</b><small>3×3 veya 5×5</small></button>
+        <button class="game-tile" data-game="word"><span class="gi">🔤</span><b>Kelime Türetmece</b><small>Son harften türet</small></button>
+        <button class="game-tile" data-game="draw"><span class="gi">🎨</span><b>Çiz-Bil</b><small>Sen çiz, o bilsin</small></button>
+        <button class="game-tile" data-game="quiz"><span class="gi">🧠</span><b>Beni Tanıyor musun?</b><small>Tahmin et, puanı gör</small></button>
+        <button class="game-tile" data-game="c4"><span class="gi">🔴🔵</span><b>4'lü Bağla</b><small>Dört taşı diz</small></button>
+        <button class="game-tile" data-game="bs"><span class="gi">🚢</span><b>Amiral Battı</b><small>Filoyu batır</small></button>
+        <button class="game-tile" data-game="tod"><span class="gi">🎲</span><b>Doğruluk mu Cesaret mi?</b><small>Romantik çark</small></button>
+        <button class="game-tile" data-game="tavla"><span class="gi">🎯</span><b>Tavla</b><small>Tam kurallı · canlı</small></button>
+        <button class="game-tile" data-game="isim"><span class="gi">✍️</span><b>İsim-Şehir-Hayvan</b><small>Harf gelsin, yarış başlasın</small></button>
+        <button class="game-tile" data-game="kelime"><span class="gi">🟩</span><b>Kelimece</b><small>Günlük Türkçe kelime</small></button>
+        <button class="game-tile" data-game="hang"><span class="gi">💔</span><b>Adam Asmaca</b><small>Kalpler kırılmasın</small></button>
+        <button class="game-tile" data-game="mem"><span class="gi">🃏</span><b>Hafıza Kartları</b><small>Eşleri bul</small></button>
+        <button class="game-tile" data-game="tkm"><span class="gi">✊</span><b>Taş-Kâğıt-Makas</b><small>Hızlı düello</small></button>
+        <button class="game-tile" data-game="hangimiz"><span class="gi">🤔</span><b>Hangimiz Daha…?</b><small>Uyum testi</small></button>
+        <button class="game-tile" data-game="bumu"><span class="gi">⚖️</span><b>Bu mu O mu?</b><small>Aynı şeyi mi seçeceksiniz?</small></button>
+        <button class="game-tile" data-game="pisti"><span class="gi">🃏</span><b>Pişti</b><small>Klasik kart oyunu</small></button>
+        <button class="game-tile" data-game="mangala"><span class="gi">🥜</span><b>Mangala</b><small>Geleneksel taş oyunu</small></button>
+        <button class="game-tile" data-game="sudoku"><span class="gi">🔢</span><b>Birlikte Sudoku</b><small>Aynı tabloyu çözün</small></button>
+        <button class="game-tile" data-game="sayi"><span class="gi">🎯</span><b>Sayı Bulmaca</b><small>+/− ipuçlarıyla bul</small></button>
+        <button class="game-tile" data-game="relquiz"><span class="gi">💰</span><b>Bizi Ne Kadar Biliyoruz?</b><small>Milyoner tarzı</small></button>
+        <button class="game-tile" data-game="flappy"><span class="gi">💗</span><b>Uçan Kalp</b><small>Rekor yarışı</small></button>
+        <button class="game-tile" data-game="snake"><span class="gi">🐍</span><b>Yılan</b><small>Rekor yarışı</small></button>
+        <button class="game-tile" data-game="g2048"><span class="gi">🔢</span><b>2048</b><small>Rekor yarışı</small></button>
+        <button class="game-tile wide-tile" data-game="board"><span class="gi">🏆</span><b>Skor Tablomuz</b><small>Kim önde?</small></button>
+      </div>
+      <div class="section-title">Ortak Yaşam</div>
+      <div class="card" id="specialCard"></div>
+      <div class="card" id="plantCard"></div>
+      <div class="card" id="distCard"></div>
+      <div class="card" id="weatherCard"></div>
+      <div class="card" id="moodCard"></div>
+      <div class="card" id="horoCard"></div>
+      <button class="secret-btn" id="secretBtn"><span class="si">🔒</span><div><b>Sadece İkimiz</b><small>Kilitli özel alan</small></div><span class="arr">›</span></button>
+    </div>
+    <nav id="tabbar" class="tabbar"></nav>
+  </section>
+
+  <!-- SOHBET -->
+  <section id="chat" class="view">
+    <header class="chat-top">
+      <button class="icon-btn" id="chatBack" aria-label="Geri">←</button>
+      <div class="chat-av" id="chatAv"></div>
+      <div class="who"><b id="chatName"></b><small id="chatSub"></small></div>
+      <button class="icon-btn" id="callAudioBtn" aria-label="Sesli ara">📞</button>
+      <button class="icon-btn" id="callVideoBtn" aria-label="Görüntülü ara">📹</button>
+      <button class="icon-btn heart-btn" id="heartBtn" aria-label="Kalp ritmi gönder">💓</button>
+    </header>
+    <div class="pin-bar net-bar hidden">📴 İnternet yok — yazdıkların bağlantı gelince otomatik gönderilecek</div>
+    <div id="e2eBar" class="pin-bar e2e-bar hidden"></div>
+    <div id="pinBar" class="pin-bar hidden"></div>
+    <div id="msgList" class="msg-list"></div>
+    <div id="replyBar" class="reply-bar hidden"></div>
+    <div id="vfxChips" class="vfx-chips hidden"></div>
+    <div id="recBar" class="rec-bar hidden"><i class="rdot"></i><span id="recTime">0:00</span><button class="btn sec sm" id="recCancel">İptal</button><button class="btn sm" id="recSend">Gönder</button></div>
+    <div class="composer">
+      <div class="cbox">
+        <button class="plus" id="plusBtn" aria-label="Araçlar">+</button>
+        <textarea id="msgInput" rows="1" placeholder="Mesaj..."></textarea>
+        <button class="send" id="sendBtn">🎤</button>
+      </div>
+    </div>
+    <div class="drawer" id="drawer">
+      <button class="dtool" data-tool="gif"><span>🎞️</span>GIF Gönder</button>
+      <button class="dtool" data-tool="camera"><span>📷</span>Kamera</button>
+      <button class="dtool" data-tool="photo"><span>🖼️</span>Fotoğraf</button>
+      <button class="dtool" data-tool="collage"><span>🧩</span>Kolaj</button>
+      <button class="dtool" data-tool="ghost"><span>👻</span>Hayalet</button>
+      <button class="dtool" data-tool="puzzle"><span>🧩</span>Yapboz</button>
+      <button class="dtool" data-tool="blur"><span>👁️‍🗨️</span>Bulanık Kart</button>
+      <button class="dtool" data-tool="music"><span>🎵</span>Müzik Koy</button>
+      <button class="dtool" data-tool="vibrate"><span>📳</span>Titreşim</button>
+      <button class="dtool" data-tool="once"><span>📸</span>Tek Seferlik</button>
+      <button class="dtool" data-tool="schedule"><span>⏰</span>Zamanla</button>
+      <button class="dtool" data-tool="sticker"><span>🌟</span>Çıkartma</button>
+      <button class="dtool" data-tool="think"><span>💭</span>Düşünüyorum</button>
+      <button class="dtool" data-tool="vnote"><span>⭕</span>Video Not</button>
+      <button class="dtool" data-tool="poll"><span>📊</span>Anket</button>
+      <button class="dtool" data-tool="loc"><span>📍</span>Konum</button>
+    </div>
+  </section>
+
+  <!-- GENEL SAYFA -->
+  <section id="page" class="view">
+    <header class="page-top">
+      <button class="icon-btn" id="pageBack" aria-label="Geri">←</button>
+      <div class="page-title" id="pageTitle"></div>
+      <div id="pageRight"></div>
+    </header>
+    <div class="page-body" id="pageBody"></div>
+  </section>
+</div>
+
+<div id="sheet" class="sheet-wrap"><div class="sheet" id="sheetBody"></div></div>
+<div id="toast"></div>
+<div id="storyView" class="story-view hidden"></div>
+<div id="vnRec" class="vn-rec-ov hidden"></div>
+<div id="camOv" class="cam-ov hidden"></div>
+<div id="edOv" class="ed-ov hidden"></div>
+<div id="lightbox"><img alt=""><video playsinline controls controlslist="nodownload noplaybackrate" disablepictureinpicture style="display:none"></video><button class="lb-x" aria-label="Kapat">✕</button></div>
+<div id="signalFx"><div class="big"></div><p></p></div>
+<div id="callScreen" class="call-screen hidden">
+  <video id="remoteVideo" autoplay playsinline></video>
+  <video id="localVideo" autoplay playsinline muted></video>
+  <div class="call-info" id="callInfo"><div id="callAv"></div><b id="callName"></b><span id="callStatus"></span></div>
+  <div class="call-actions" id="callActions"></div>
+</div>
+<audio id="remoteAudio" autoplay playsinline></audio>
+<audio id="voiceAudio" autoplay playsinline></audio>
+<div id="voiceBar" class="voice-bar hidden"></div>
+<input type="file" id="fileInput" accept="image/*" hidden>
+<div id="lockScreen" class="lock hidden"><div class="lock-box"><div id="lockAv"></div><b>Lilyum</b><small id="lockMsg">Kilidi açmak için PIN'ini gir</small>
+  <div class="pin-dots" id="lockDots"><i></i><i></i><i></i><i></i></div>
+  <div class="keypad" id="lockPad"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="bio">👆</button><button data-k="0">0</button><button data-k="del">⌫</button></div>
+  <button id="lockBio" class="btn sec hidden">👆 Face ID / Parmak İzi</button><button id="lockOut" class="mini-btn">PIN'i unuttum → çıkış yap</button></div></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
