@@ -1,5 +1,5 @@
 // Lilyum – service worker (çevrimdışı açılış + kapalıyken bildirim + sürüm güncelleme)
-const VERSION = '2.2.2';
+const VERSION = '3.0.0-t1';
 const CACHE = 'lilyum-' + VERSION;
 const CDN_CACHE = 'lilyum-cdn-v1';
 const ASSETS = ['./', './index.html', './manifest.json', './css/app.css', './js/app.js', './js/boot.js',
