@@ -29,5 +29,51 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Sohbet",
+      "short_name": "Sohbet",
+      "url": "./?go=msg",
+      "icons": [
+        {
+          "src": "icons/icon-192.png?v=2",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Oyunlar",
+      "short_name": "Oyunlar",
+      "url": "./?go=games",
+      "icons": [
+        {
+          "src": "icons/icon-192.png?v=2",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Lilyumumuz",
+      "short_name": "Lilyum",
+      "url": "./?go=plant",
+      "icons": [
+        {
+          "src": "icons/icon-192.png?v=2",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Hikâye",
+      "short_name": "Hikâye",
+      "url": "./?go=story",
+      "icons": [
+        {
+          "src": "icons/icon-192.png?v=2",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }

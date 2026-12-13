@@ -1,5 +1,5 @@
 // Lilyum – service worker (çevrimdışı açılış + kapalıyken bildirim + sürüm güncelleme)
-const VERSION = '3.1.0-t2';
+const VERSION = '3.2.0-t3';
 const CACHE = 'lilyum-' + VERSION;
 const CDN_CACHE = 'lilyum-cdn-v1';
 const ASSETS = ['./', './index.html', './manifest.json', './css/app.css', './js/app.js', './js/boot.js',
@@ -68,7 +68,10 @@ async function markDeliveredSW(d){
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
-  const tag = d.tag || 'dh';
+  let tag = d.tag || 'dh';
+  // Geç gelen arama bildirimi: çalmaya devam etmesin, cevapsız arama olarak göster
+  if (tag === 'call' && d.ts && Date.now() - d.ts > 45000) { tag = 'callmiss'; d.title = '📞 Cevapsız arama'; d.body = (d.body || '').replace(/arıyor.*$/i, '') || 'Sen müsait değilken aradı'; }
+  if ((tag === 'msg' || tag === 'dh') && self.navigator && self.navigator.setAppBadge) self.navigator.setAppBadge().catch(() => {});
   e.waitUntil(Promise.all([markDeliveredSW(d).catch(() => {}), self.registration.showNotification(d.title || 'Lilyum', {
     body: d.body || 'Yeni bir şey var 💌',
     tag,

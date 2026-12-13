@@ -1,7 +1,7 @@
 'use strict';
 /* Test sürümü: /test/ klasöründen açılınca ayrı oda + ayrı yerel depolama kullanır, gerçek verilere dokunmaz */
 const TEST = /\/test\//.test(location.pathname);
-const APP_VERSION = '3.1.0-t2';
+const APP_VERSION = '3.2.0-t3';
 if (TEST) {
   const P = 'T:', sp = Storage.prototype, g = sp.getItem, st = sp.setItem, rm = sp.removeItem;
   sp.getItem = function(k){ return g.call(this, P + k); };
@@ -2757,7 +2757,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded && !CALL && !VOICE) { reloaded = true; location.reload(); } });
   // Bildirime dokununca ilgili yere git
-  const goTag = tag => { try { if (!ME) return; if (tag === 'msg' || tag === 'sig') openChat(); else if (tag === 'story' && typeof openStoryViewer === 'function') openStoryViewer(PARTNER); } catch(e) {} };
+  const goTag = tag => { try { if (!ME) return; if (tag === 'msg' || tag === 'sig') openChat(); else if (tag === 'story' && typeof openStoryViewer === 'function') openStoryViewer(PARTNER); else if (window.GO_EXTRA && GO_EXTRA[tag]) GO_EXTRA[tag](); } catch(e) {} };
   navigator.serviceWorker.addEventListener('message', e => { const d = e.data || {}; if (d.type === 'notif') setTimeout(() => goTag(d.tag), 300); });
   const qg = new URLSearchParams(location.search).get('go'); if (qg) { history.replaceState(null, '', location.pathname); const iv = setInterval(() => { if (ME) { clearInterval(iv); setTimeout(() => goTag(qg), 800); } }, 400); setTimeout(() => clearInterval(iv), 30000); }
 }
@@ -3402,7 +3402,7 @@ function openVanishSheet(){
 }
 function cleanupExpired(){
   if (!MSG_LOADED) return;
-  MSGS.filter(m => m.expireAt && m.expireAt < now()).forEach(m => { MSG_REF.child(m.key).remove(); R('reactions/' + m.key).remove(); R('pins/' + m.key).remove(); });
+  MSGS.filter(m => m.expireAt && m.expireAt < now()).forEach(m => { [m.img, m.videoUrl, m.audio].filter(u => u && /res\.cloudinary\.com/.test(u)).forEach(u => workerCall('/cdel', { url:u }).catch(() => {})); MSG_REF.child(m.key).remove(); R('reactions/' + m.key).remove(); R('pins/' + m.key).remove(); });
 }
 const svgUrl = svg => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 const PATTERNS = {
@@ -3788,6 +3788,7 @@ function closeLightbox(){
   if (views < max) { MSG_REF.child(c.m.key).update({ onceViews:views }); return; } // bir hakkı daha var: veriyi koru
   if (c.m.p2p) delete ONCE_BLOBS[c.m.p2p];
   MSG_REF.child(c.m.key).update({ imageUrl:null, image:null, ekey:null, ekeyEnc:null, encParts:null, onceOpened:TS, onceViews:views });
+  try { const u = c.m.img || c.m.videoUrl; if (u && /res\.cloudinary\.com/.test(u)) workerCall('/cdel', { url:u }).catch(() => {}); } catch(e) {}
 }
 async function uploadEncrypted(file){
   const key = await crypto.subtle.generateKey({ name:'AES-GCM', length:256 }, true, ['encrypt','decrypt']);
@@ -7819,6 +7820,11 @@ const NEW_ARCADE = [
     ['m-muzik:duello', '⚔️', 'Şarkı Düellosu', 'Hangisi?'], ['m-muzik:hatirlat', '💭', 'Bana Seni Hatırlatıyor', 'Şarkı kartları'], ['m-muzik:anilar', '📔', 'Şarkı Anı Defteri', 'Şarkı + anı'], ['m-muzik:seri', '🔥', 'Dinleme Serisi', 'Her gün bir şarkı'],
     ['m-muzik:kesif', '🧭', 'Haftalık Keşif', 'Yeni sanatçı'], ['m-muzik:uyku', '😴', 'Uyku & Ders Listeleri', 'Sakin müzik'], ['m-muzik:ozet', '📊', 'Yıllık Müzik Özeti', 'Bizim yılımız'], ['m-muzik:sabah', '🌅', 'Sabah Sesi', 'Ona günaydın kaydı'], ['m-muzik:masal', '📖', 'Masal Saati', 'Uyku masalı oku']];
   const tiles = l => l.map(([m, e, t, s2]) => `<button class="game-tile" data-mod="${m}"><span class="gi">${e}</span><b>${esc(t)}</b><small>${esc(s2)}</small></button>`).join('');
+  const NEW_LIFE = [['c-sinav', '📝', 'Sınav & Ders', 'Geri sayım, bol şans, plan'], ['c-bahce', '🌻', 'Ortak Bahçe', 'Ek, sula, hasat et'], ['c-pet', '🐾', 'Evcil Dostumuz', 'Birlikte bakın'], ['c-ev', '🏡', 'Evimiz', 'Odayı döşeyin'],
+    ['c-yasam', '🧺', 'Yaşam Paketi', 'Liste, harcama, beni tanı'], ['c-uyku', '😴', 'Uyku Günlüğü', 'Yattım / uyandım'], ['c-geri', '⏳', 'Geri Sayımlar', 'Ana sayfaya sabitle'], ['c-kasa', '🔐', 'Gizli Kasa', 'Parolalı şifreli kasa'],
+    ['c-gece', '🌙', 'Gece Mektupları', 'Her gece bir mektup'], ['c-kutlama', '🎉', 'Kutlamalar', 'Kart gönder, yaklaşanlar'], ['c-pasaport', '🧭', 'Keşif Pasaportu', 'Haftalık keşif, damga'], ['g-gizem', '🕵️', 'Gizem Dosyaları', 'Birlikte dedektiflik'],
+    ['c-seviye', '🏅', 'Seviye & Başarımlar', 'Çift seviyemiz']];
+  gg.insertAdjacentHTML('afterend', `<div class="section-title" id="secLife">Hayatımız</div><div class="games-grid" id="lifeGrid">${tiles(NEW_LIFE)}</div>`);
   gg.insertAdjacentHTML('afterend', `<div class="section-title" id="secPho">Fotoğraf</div><div class="games-grid" id="phoGrid">${tiles(NEW_PHOTO)}</div><div class="section-title" id="secMus">Müzik</div><div class="games-grid" id="musGrid">${tiles(NEW_MUSIC)}</div>`);
   gg.insertAdjacentHTML('afterend', `<div class="section-title" id="secTog2">Birlikte+</div><div class="games-grid" id="togGrid2">${NEW_TOGETHER.map(([m, e, t, s2]) => `<button class="game-tile" data-mod="${m}"><span class="gi">${e}</span><b>${esc(t)}</b><small>${esc(s2)}</small></button>`).join('')}</div><div class="section-title" id="secNew">Yeni Oyunlar</div><div class="games-grid" id="modGrid">${NEW_GAMES.map(x => tile(x, 'g-')).join('')}</div>
     <div class="section-title" id="secArc">Arcade</div><div class="games-grid" id="arcGrid">${NEW_ARCADE.map(x => tile(x, 'a-')).join('')}</div>`);
@@ -7905,3 +7911,135 @@ function openCompliments(){
     const cb = ref.on('value', s => { d = s.val() || {}; draw(); }); onClean(() => ref.off('value', cb));
   });
 }
+
+/* =========================================================
+   3. TESLİMAT — ortak eklemeler (mevcut hiçbir şeyi kaldırmaz)
+   ========================================================= */
+// Tıklama anında çağrılan "emin misin" (ilk dokunuş kurar, ikinci dokunuş yapar)
+function armOnce(btn, fn, label = 'Emin misin? Tekrar dokun'){ if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.orig; fn(); return; }
+  btn.dataset.orig = btn.textContent; btn.dataset.armed = '1'; btn.textContent = label; setTimeout(() => { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.orig; } }, 3000); }
+// Sayaçtan güvenli düşme (ilk çağrıda yerel önbellek boşsa da doğru çalışır)
+async function spendAt(path, n){ const r = await R(path).transaction(v => v === null ? null : (+v || 0) >= n ? (+v || 0) - n : undefined); return !!(r.committed && r.snapshot.val() !== null); }
+async function takeOnce(path){ let had = null; const r = await R(path).transaction(v => { had = v; return null; }); return r.committed ? had : null; }
+// ---- Gizlilik tercihleri (privacy/{ME}): yazıyor göstergesi, son görülme (karşılıklı) ----
+const PRIV = () => (S.privacy || {})[ME] || {};
+const _setTyping3 = setTyping;
+setTyping = function(on){ if (on && PRIV().noTyping) return; return _setTyping3(on); };
+const _fmtSeen3 = fmtSeen;
+fmtSeen = function(ts){ const P = S.privacy || {}; if ((P[ME] || {}).hideSeen || (P[PARTNER] || {}).hideSeen) return ''; return _fmtSeen3(ts); };
+// ---- Sessiz saatler: karşı tarafın sessiz saatlerinde arama/SOS dışındaki bildirimler gitmez ----
+function inQuiet(q){ if (!q || !q.on || !q.from || !q.to) return false; const d = new Date(now()), m = d.getHours() * 60 + d.getMinutes(); const f = +q.from.slice(0, 2) * 60 + +q.from.slice(3, 5), t = +q.to.slice(0, 2) * 60 + +q.to.slice(3, 5); return f <= t ? (m >= f && m < t) : (m >= f || m < t); }
+const _pushTo3 = pushTo;
+pushTo = async function(user, payload, opt = {}){
+  const tag = (payload || {}).tag;
+  if (user === PARTNER && inQuiet(pushPrefs(user).quiet) && !['call', 'sos'].includes(tag)) return null;
+  return _pushTo3(user, Object.assign({}, payload || {}, { ts:Date.now() }), opt);
+};
+// ---- Hata kaydı: son 30 hata bu cihazda, en fazla 10/oturum veritabanına (errlog/{ME}) ----
+const ERRS = (() => { try { return JSON.parse(localStorage.getItem('dh_errlog') || '[]'); } catch(e) { return []; } })(); let ERR_N = 0;
+function logErr(msg, src){ try { msg = String(msg || '').slice(0, 300); if (!msg || /ResizeObserver|Script error/.test(msg)) return; const e = { t:Date.now(), m:msg, s:String(src || '').slice(0, 120), v:APP_VERSION };
+  ERRS.push(e); while (ERRS.length > 30) ERRS.shift(); localStorage.setItem('dh_errlog', JSON.stringify(ERRS));
+  if (ME && ERR_N++ < 10) R('errlog/' + ME).push(Object.assign({ ua:navigator.userAgent.slice(0, 120) }, e)).catch(() => {}); } catch(x) {} }
+addEventListener('error', e => logErr(e.message, (e.filename || '').split('/').pop() + ':' + e.lineno));
+addEventListener('unhandledrejection', e => logErr(e.reason && (e.reason.message || e.reason), 'promise'));
+function openErrLog(){
+  openSheet(`<h3>🪲 Hata kaydı</h3><p class="mut small">Bir şey ters giderse burası bana (ya da sana) neyin bozulduğunu söyler. Kişisel mesaj içermez.</p>
+    <div class="err-l">${ERRS.slice().reverse().map(e => `<div class="cs-it" style="display:block"><small class="mut">${new Date(e.t).toLocaleString('tr-TR')} · ${esc(e.v)} · ${esc(e.s)}</small><div class="small">${esc(e.m)}</div></div>`).join('') || '<p class="center">✅ Kayıtlı hata yok</p>'}</div>
+    <div class="row2"><button class="btn sec" id="elCp">📋 Kopyala</button><button class="btn sec" id="elClr">🧹 Temizle</button></div>`, b => {
+    $('#elCp', b).onclick = () => { navigator.clipboard.writeText(ERRS.map(e => `${new Date(e.t).toISOString()} [${e.v}] ${e.s} ${e.m}`).join('\n')).then(() => toast('Kopyalandı')).catch(() => toast('Kopyalanamadı')); };
+    $('#elClr', b).onclick = () => { ERRS.length = 0; localStorage.removeItem('dh_errlog'); R('errlog/' + ME).remove().catch(() => {}); closeSheet(); toast('Temizlendi'); };
+  });
+}
+// ---- Gizlilik & sessiz saatler & cihazlardan çıkış sayfası ----
+function openPrivacy3(){
+  const P = PRIV(), q = pushPrefs(ME).quiet || {};
+  openSheet(`<h3>🔕 Gizlilik & sessiz saatler</h3><div class="stack">
+    <label class="sw-row"><span>Yazıyor… göstergesini gizle</span><input type="checkbox" id="pvT" ${P.noTyping ? 'checked' : ''}></label>
+    <label class="sw-row"><span>Son görülmeyi gizle <small class="mut">(karşılıklı: sen de onunkini göremezsin)</small></span><input type="checkbox" id="pvS" ${P.hideSeen ? 'checked' : ''}></label>
+    <hr><label class="sw-row"><span>Sessiz saatler <small class="mut">(arama ve SOS yine gelir)</small></span><input type="checkbox" id="qOn" ${q.on ? 'checked' : ''}></label>
+    <div class="row2"><input type="time" id="qF" value="${esc(q.from || '23:30')}"><input type="time" id="qT" value="${esc(q.to || '08:00')}"></div>
+    <hr><button class="btn danger full" id="pvOut">🚪 Tüm cihazlarımdan çıkış yap</button><p class="mut small">Kaybolan ya da başkasında kalan bir telefon varsa: bütün cihazlarındaki oturum kapanır, sonra yeniden giriş yaparsın.</p></div>`, b => {
+    const save = () => { R('privacy/' + ME).set({ noTyping:$('#pvT', b).checked || null, hideSeen:$('#pvS', b).checked || null }); R(`pushPrefs/${ME}/quiet`).set({ on:$('#qOn', b).checked || null, from:$('#qF', b).value || '23:30', to:$('#qT', b).value || '08:00' }); toast('Kaydedildi'); };
+    b.onchange = save;
+    armConfirm($('#pvOut', b), async () => { await R('forceOut/' + ME).set(TS); toast('Tüm cihazlardan çıkılıyor…'); }, 'Emin misin? Tekrar dokun');
+  });
+}
+// ---- Yedekten geri yükle (eksik olanları ekler/aynı anahtarları günceller, hiçbir şeyi silmez) ----
+function openRestore3(){
+  openSheet(`<h3>♻️ Yedekten geri yükle</h3><p class="small">"🗄️ Her Şeyin Yedeği" ile indirdiğin .json dosyasını seç. Yedekteki veriler <b>mevcutların üstüne eklenir</b>; şu anki hiçbir şey silinmez.</p>
+    <label class="btn full">📂 Yedek dosyası seç<input type="file" id="rsF" accept="application/json,.json" hidden></label><div id="rsP"></div>`, b => {
+    $('#rsF', b).onchange = async e => { const f = e.target.files[0]; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch(err) { return toast('Dosya okunamadı'); }
+      if (!j || typeof j !== 'object') return toast('Geçersiz yedek');
+      const OWN = ['presence', 'reads', 'delivered', 'typing', 'focus', 'sleep', 'mood', 'notes', 'live', 'locations', 'gifts', 'stars', 'devices', 'pushPrefs', 'privacy', 'forceOut', 'push'];
+      const keys = Object.keys(j).filter(k => !/^[.$#\[\]\/]/.test(k) && !['call', 'callsig', 'typing', 'presence', 'push', 'forceOut', 'config'].includes(k));
+      $('#rsP', b).innerHTML = `<p class="small">${keys.length} bölüm bulundu: ${keys.slice(0, 30).map(esc).join(', ')}${keys.length > 30 ? '…' : ''}</p><button class="btn pink full" id="rsGo">♻️ Geri yükle</button>`;
+      armConfirm($('#rsGo', b), async () => { let ok = 0, bad = 0; toast('Geri yükleniyor…', 20000);
+        for (const k of keys) { const v = j[k]; try {
+            if (OWN.includes(k) && v && typeof v === 'object') { if (v[ME] !== undefined) { await R(`${k}/${ME}`).update(typeof v[ME] === 'object' ? v[ME] : { _v:v[ME] }).catch(() => R(`${k}/${ME}`).set(v[ME])); ok++; } continue; }
+            if (v && typeof v === 'object') await R(k).update(v); else await R(k).set(v); ok++; } catch(err) { bad++; } }
+        toast(`♻️ ${ok} bölüm geri yüklendi${bad ? ', ' + bad + ' atlandı' : ''}`, 4000); closeSheet(); }, 'Emin misin? Tekrar dokun');
+    };
+  });
+}
+// ---- İlk kullanım rehberi ----
+const GUIDE3 = [['🌸', 'Lilyum\'a hoş geldin', 'Burası sadece ikinizin. Mesajlar, hikâyeler, oyunlar ve ortak hayatınız tek yerde.'], ['💬', 'Sohbet', 'Mesaja basılı tut: tepki, yanıt, sabitle, sesli tepki. Sola kaydır: saatler. Kamera ile hızlı fotoğraf, + ile her şey.'],
+  ['🎮', 'Oyunlar sekmesi', 'Alt çubuktaki oyun simgesi: 60+ oyun, Birlikte+, Hayatımız, Fotoğraf ve Müzik bölümleri.'], ['🌻', 'Hayatımız', 'Ortak bahçe, evcil dost, Evimiz, sınav günleri, gece mektupları, kutlamalar ve seviyeniz.'],
+  ['🔐', 'Güvenlik', 'Ayarlar (☰) → Uygulama kilidi, uçtan uca şifreleme, Gizli Kasa, gizlilik ve sessiz saatler.'], ['✏️', 'Her şeyi siz düzenleyin', 'Ayarlar → İçerikleri düzenle: sorular, kelimeler, görevler… Ayarlar → Hata kaydı: bir şey bozulursa.']];
+function openGuide3(){ let i = 0;
+  const draw = b => { const g = GUIDE3[i]; b.innerHTML = `<div class="center" style="padding:8px 4px"><div style="font-size:56px">${g[0]}</div><h3>${esc(g[1])}</h3><p>${esc(g[2])}</p><div class="gd-dots">${GUIDE3.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="row2"><button class="btn sec" id="gdP" ${i ? '' : 'disabled'}>Geri</button><button class="btn pink" id="gdN">${i === GUIDE3.length - 1 ? 'Başla 💖' : 'İleri'}</button></div></div>`;
+    $('#gdP', b).onclick = () => { i--; draw(b); }; $('#gdN', b).onclick = () => { if (i === GUIDE3.length - 1) { lsSet('dh_guide3', '1'); closeSheet(); } else { i++; draw(b); } }; };
+  openSheet('<div id="gd3"></div>', b => draw($('#gd3', b))); }
+// ---- Ayarlar menüsüne yeni satırlar (eskiler yerinde) ----
+const _openSettings3 = openSettings;
+openSettings = function(){ _openSettings3();
+  const lo = $('#sheet [data-s="logout"]'); if (!lo) return;
+  lo.insertAdjacentHTML('beforebegin', `<button class="sheet-item" data-s3="privacy">🔕 Gizlilik & sessiz saatler <small>${(pushPrefs(ME).quiet || {}).on ? 'Sessiz saat açık' : ''}</small></button>
+    <button class="sheet-item" data-s3="restore">♻️ Yedekten geri yükle</button><button class="sheet-item" data-s3="errlog">🪲 Hata kaydı <small>${ERRS.length || ''}</small></button><button class="sheet-item" data-s3="guide">📖 Kullanım rehberi</button>`);
+};
+document.addEventListener('click', e => { const x = e.target.closest('[data-s3]'); if (!x) return; e.stopPropagation(); ({ privacy:openPrivacy3, restore:openRestore3, errlog:openErrLog, guide:openGuide3 })[x.dataset.s3](); }, true);
+// ---- Mesaj menüsü: "Benden sil" (sadece bu hesapta gizler) ve "Paylaş" ----
+const HIDDEN3 = new Set();
+const _openMsgActions3 = openMsgActions;
+openMsgActions = function(key){ _openMsgActions3(key); const m = MSG_MAP.get(key); const sh = $('#sheet'); if (!m || !sh) return; const anchor = sh.querySelector('[data-a="del"]') || sh.querySelector('[data-a="vrx"]'); if (!anchor) return;
+  const canShare = navigator.share && !m.once && !m.ghost && (m.text || m.img || m.videoUrl);
+  anchor.insertAdjacentHTML(anchor.dataset.a === 'del' ? 'beforebegin' : 'afterend', `${canShare ? '<button class="sheet-item" data-a3="share">📤 Dışarı paylaş</button>' : ''}<button class="sheet-item" data-a3="hide">🙈 Benden sil <small>(sadece sende gizlenir)</small></button>`);
+  sh.querySelectorAll('[data-a3]').forEach(bt => bt.onclick = ev => { ev.stopPropagation();
+    if (bt.dataset.a3 === 'share') { closeSheet(); navigator.share(m.img || m.videoUrl ? { url:m.img || m.videoUrl, text:m.text || '' } : { text:m.text }).catch(() => {}); return; }
+    armOnce(bt, () => { R(`hidden/${ME}/${key}`).set(TS); closeSheet(); toast('🙈 Senden silindi'); }, 'Sadece senden silinsin mi? Tekrar dokun'); }); };
+function applyHidden3(){ if (!HIDDEN3.size) return; HIDDEN3.forEach(k => { const el = document.querySelector(`#msgList [data-key="${CSS.escape(k)}"]`); if (el) el.style.display = 'none'; }); }
+new MutationObserver(() => applyHidden3()).observe(document.getElementById('msgList') || document.body, { childList:true, subtree:false });
+// ---- Fotoğraf görüntüleyicide iki parmakla yakınlaştırma + çift dokunuşla 2.5× ----
+(() => { const img = $('#lightbox img'); if (!img) return; let sc = 1, tx = 0, ty = 0, st = null, lastTap = 0;
+  const ap = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${sc})`; img.style.transition = st ? 'none' : 'transform .2s'; };
+  const reset = () => { sc = 1; tx = ty = 0; st = null; ap(); };
+  const _show = showImg; showImg = function(u){ reset(); return _show(u); };
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  img.addEventListener('touchstart', e => { if (e.touches.length === 2) st = { d:dist(e.touches), sc, tx, ty }; else if (e.touches.length === 1) { const n = Date.now(); if (n - lastTap < 280) { sc = sc > 1 ? 1 : 2.5; tx = ty = 0; st = null; ap(); lastTap = 0; e.preventDefault(); return; } lastTap = n; if (sc > 1) st = { x:e.touches[0].clientX, y:e.touches[0].clientY, tx, ty, pan:1 }; } }, { passive:false });
+  img.addEventListener('touchmove', e => { if (!st) return; if (e.touches.length === 2 && st.d) { sc = Math.max(1, Math.min(5, st.sc * dist(e.touches) / st.d)); ap(); e.preventDefault(); } else if (st.pan && e.touches.length === 1) { tx = st.tx + e.touches[0].clientX - st.x; ty = st.ty + e.touches[0].clientY - st.y; ap(); e.preventDefault(); } }, { passive:false });
+  img.addEventListener('touchend', e => { if (!e.touches.length) { st = null; if (sc <= 1.02) reset(); } });
+})();
+// ---- Bildirimden doğru ekrana: yeni etiketler ----
+window.GO_EXTRA = { sinav:() => runMod('c-sinav'), bahce:() => runMod('c-bahce'), pet:() => runMod('c-pet'), yasam:() => runMod('c-yasam'), gece:() => runMod('c-gece'), kutlama:() => runMod('c-kutlama'), kesif:() => runMod('c-pasaport'),
+  gift:() => runMod('c-hediye'), games:() => { goHub(); if (typeof setHubTab === 'function') setHubTab('games'); }, game:() => { goHub(); if (typeof setHubTab === 'function') setHubTab('games'); }, plant:() => openPlantPage() };
+// ---- Ana sayfa: sabitlenmiş geri sayım kartı ----
+function renderCdCard3(){ let el = $('#cdCard'); const sp = $('#specialCard'); if (!el && sp) { sp.insertAdjacentHTML('beforebegin', '<div class="card home-cd" id="cdCard" hidden></div>'); el = $('#cdCard'); el.onclick = () => runMod('c-geri'); } if (!el) return;
+  const p = Object.values(S.geri || {}).find(x => x.pin && x.at > now()); if (!p) { el.hidden = true; return; }
+  const g = Math.floor((p.at - now()) / 864e5), h = Math.floor((p.at - now()) % 864e5 / 36e5);
+  el.hidden = false; el.innerHTML = `<span>${esc(p.e || '⏳')} <b>${esc(p.t)}</b><small class="mut" style="display:block">${new Date(p.at).toLocaleDateString('tr-TR', { day:'numeric', month:'long' })}</small></span><span><b class="n">${g}</b> gün <b class="n">${h}</b> sa</span>`; }
+setInterval(() => { if (S.geri) renderCdCard3(); }, 60000);
+// ---- Uygulama simgesinde okunmamış sayısı ----
+let BADGE3 = -1;
+function updateBadge3(){ try { if (!('setAppBadge' in navigator)) return; const n = typeof unreadCount === 'function' ? unreadCount() : 0; if (n === BADGE3) return; BADGE3 = n; (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch(e) {} }
+setInterval(updateBadge3, 5000); document.addEventListener('visibilitychange', updateBadge3);
+// ---- Paylaşılan dinleyiciler ----
+const _listenShared3 = listenShared;
+listenShared = function(){ _listenShared3();
+  R('privacy').on('value', s => { S.privacy = s.val() || {}; try { renderChatHeader(); renderChatRow(); } catch(e) {} });
+  R('geri').on('value', s => { S.geri = s.val() || {}; renderCdCard3(); });
+  R('hidden/' + ME).on('value', s => { HIDDEN3.clear(); Object.keys(s.val() || {}).forEach(k => HIDDEN3.add(k)); applyHidden3(); });
+  const loginAt = Date.now();
+  R('forceOut/' + ME).on('value', s => { const t = s.val(); if (t && t > (+lsGet('dh_loginAt', '0') || loginAt - 1) && t < Date.now() + 6e4 && +lsGet('dh_forceSeen', '0') < t) { lsSet('dh_forceSeen', String(t)); toast('🚪 Tüm cihazlardan çıkış yapıldı'); setTimeout(() => { const b = $('#logoutBtn'); if (b) b.click(); else auth.signOut(); }, 800); } });
+  if (!lsGet('dh_loginAt', '')) lsSet('dh_loginAt', String(Date.now()));
+  setTimeout(() => { runMod('c-kutlama', 'check'); if (!lsGet('dh_guide3', '')) openGuide3(); }, 4000);
+};
