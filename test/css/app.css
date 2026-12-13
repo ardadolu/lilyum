@@ -1103,3 +1103,44 @@ html.test-mode body::before{content:"TEST SÜRÜMÜ";position:fixed;top:calc(4px
 /* yeni sürüm bildirimi */
 .upd-bar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9999;background:#1f1f24;color:#fff;border-radius:14px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
 .upd-bar button{background:#fff;color:#111;border:0;border-radius:10px;padding:7px 12px;font-weight:600;font:inherit;font-weight:600}
+
+/* ===== 2. aşama: Instagram DM tarzı sohbet başlığı ===== */
+.chat-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:4px;padding:8px 8px 8px;padding-top:calc(8px + env(safe-area-inset-top))}
+.chat-top .ct-l{display:flex;justify-content:flex-start}
+.chat-top .ct-r{display:flex;justify-content:flex-end;gap:0}
+.chat-top .ct-r .icon-btn{width:38px}
+.chat-top .ct-mid{display:flex;flex-direction:column;align-items:center;min-width:0;max-width:220px}
+.chat-top .chat-av .av{width:50px;height:50px;font-size:20px;border:2px solid rgba(255,255,255,.85)}
+.chat-top .who{flex:none;margin-top:-6px;text-align:center;background:var(--s2);border-radius:14px;padding:6px 14px 5px;max-width:220px;position:relative}
+.chat-top .who b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-top .who small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* tema renkleri */
+.mrow.me .bubble{color:var(--me-tx,#fff)}
+.mrow.them .bubble{background:var(--them-bg,var(--s3));color:var(--them-tx,inherit)}
+/* tam ekran temalar: arka plan başlığın ve yazma çubuğunun arkasına da uzanır */
+#chat.ct-full{background:var(--chat-bg)}
+#chat.ct-full .msg-list,#chat.ct-full .composer,#chat.ct-full .drawer{background:transparent}
+#chat.ct-full .chat-top{background:transparent;border-bottom:0}
+#chat.ct-full .mrow.me .bubble{background-attachment:scroll}
+#chat.ct-full .chat-top .icon-btn{background:rgba(255,255,255,.16);border-radius:50%;width:40px;height:40px}
+#chat.ct-full .chat-top .ct-r{gap:6px}
+#chat.ct-full .chat-top .who{background:var(--chat-bar)}
+#chat.ct-full .cbox{background:var(--chat-bar);border-color:transparent;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#chat.ct-full .day-sep,#chat.ct-full .load-more{background:var(--chat-bar);padding:3px 10px;border-radius:10px}
+#chat.ct-dark{--tx:#fff;--tx2:#ffe3ef;--mut:rgba(255,255,255,.78);--s2:rgba(255,255,255,.14);--s3:rgba(255,255,255,.2);--line:rgba(255,255,255,.14);color:#fff}
+#chat.ct-light{--tx:#1d1d22;--tx2:#3a3a40;--mut:#6e6e76;color:#1d1d22}
+#chat.ct-dark .reply-quote{background:rgba(255,255,255,.22);border-color:transparent;color:#fff}
+#chat.ct-dark .reply-quote b{color:rgba(255,255,255,.85)}
+
+/* yazma çubuğu: kamera solda, galeri/GIF/+ sağda (Instagram DM gibi) */
+.cbox{align-items:center;border-radius:26px;padding:5px 6px 5px 5px}
+.cbox .qcam{width:38px;height:38px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;flex:none;align-self:flex-end}
+#chat.ct-full .cbox .qcam{background:#fff;color:#8d0f42}
+.cbox .qbtn{width:34px;height:38px;display:grid;place-items:center;flex:none;color:var(--tx);align-self:flex-end}
+.cbox.has-text .qbtn{display:none}
+.cbox .plus{order:9;align-self:flex-end;width:34px;height:34px;margin-bottom:2px;background:none;color:var(--tx);border:2px solid currentColor;font-size:22px;line-height:1}
+.cbox .send{align-self:flex-end}
+#chat.ct-light{--s2:rgba(0,0,0,.06);--s3:rgba(0,0,0,.08);--line:rgba(0,0,0,.08)}
+#chat.ct-light .reply-quote{background:rgba(123,75,196,.12);border-color:transparent;color:#2a1450}
+#chat.ct-light .cbox .qcam{background:#7b4bc4;color:#fff}
+#chat.ct-light .chat-top .icon-btn{background:rgba(0,0,0,.05)}

@@ -1,7 +1,7 @@
 'use strict';
 /* Test sürümü: /test/ klasöründen açılınca ayrı oda + ayrı yerel depolama kullanır, gerçek verilere dokunmaz */
 const TEST = /\/test\//.test(location.pathname);
-const APP_VERSION = '2.0.0-asama1';
+const APP_VERSION = '2.1.0-a';
 if (TEST) {
   const P = 'T:', sp = Storage.prototype, g = sp.getItem, st = sp.setItem, rm = sp.removeItem;
   sp.getItem = function(k){ return g.call(this, P + k); };
@@ -855,7 +855,7 @@ $('#callVideoBtn').onclick = () => startCall('video');
 function renderChatHeader(){
   if (!ME) return;
   const p = S.presence || {};
-  $('#chatAv').innerHTML = avatar(PARTNER, 'sm') + (p.online ? '<i class="dot"></i>' : '');
+  $('#chatAv').innerHTML = avatar(PARTNER, 'md') + (p.online ? '<i class="dot"></i>' : '');
   $('#chatName').innerHTML = esc(nameOf(PARTNER)) + streakBadge();
   const extra = (typeof e2eOn === 'function' && e2eOn() ? ' · 🔒' : '') + (typeof vanishMs === 'function' && vanishMs() ? ' · ⏳' + VANISH[vanishKey()][0] : '');
   $('#chatSub').innerHTML = partnerTyping() ? '<span class="typing-txt">yazıyor…</span>' : esc((typeof partnerSleeping === 'function' && partnerSleeping() ? '😴 Uyuyor' : USERS[PARTNER].city + ' · ' + (p.online ? 'Çevrimiçi' : fmtSeen(p.lastSeen))) + extra);
@@ -1166,7 +1166,10 @@ function syncComposer(){
   input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px';
   const has = input.value.trim().length > 0;
   sendBtn.textContent = has ? 'Gönder' : '🎤';
+  const cb = input.closest('.cbox'); if (cb) cb.classList.toggle('has-text', has);
 }
+// Yazma çubuğundaki kısayollar (kamera, galeri, GIF): "+" menüsündeki aynı araçları çalıştırır
+$$('.cbox [data-q]').forEach(b => b.addEventListener('click', () => { const t = $(`#drawer [data-tool="${b.dataset.q}"]`); if (t) t.click(); }));
 input.addEventListener('input', () => { syncComposer(); setTyping(!!input.value.trim()); saveDraft(); });
 let typingT = null, typingLastSet = 0;
 function setTyping(on){
@@ -3406,18 +3409,45 @@ const THEMES = {
   kahve:{ n:'Kahve ☕', me:'linear-gradient(180deg,#c69060,#7f5539)', bg:tintBg('176,122,79', PATTERNS.dots('#b07a4f')) },
   neon:{ n:'Neon', me:'linear-gradient(180deg,#00e5ff,#7c4dff)', bg:tintBg('0,229,255') },
   altin:{ n:'Altın', me:'linear-gradient(180deg,#ffd54f,#e09a00)', bg:tintBg('224,168,0', PATTERNS.stars('#e0a800')) },
-  gece:{ n:'Gece', me:'#4a4a50', bg:'var(--bg)' }
+  gece:{ n:'Gece', me:'#4a4a50', bg:'var(--bg)' },
+  // Tam ekran temalar: başlık ve yazma çubuğu da temanın içinde (Instagram DM gibi)
+  kalpler:{ n:'Kalpler', full:true, dark:true, me:'#ffc4dd', meTx:'#5a0a2c', them:'rgba(110,8,45,.72)', themTx:'#fff', bar:'rgba(110,8,45,.55)',
+    bg:`${svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 390 844' preserveAspectRatio='xMidYMid slice'><defs><radialGradient id='h' cx='35%' cy='30%' r='75%'><stop offset='0' stop-color='#ffd1e6' stop-opacity='.95'/><stop offset='.45' stop-color='#f0468f' stop-opacity='.85'/><stop offset='1' stop-color='#8c0f45' stop-opacity='.9'/></radialGradient><filter id='a' x='-50%' y='-50%' width='200%' height='200%'><feGaussianBlur stdDeviation='.45'/></filter><filter id='b' x='-50%' y='-50%' width='200%' height='200%'><feGaussianBlur stdDeviation='1.5'/></filter><path id='k' d='M12 21s-7-4.6-9.5-9A5.4 5.4 0 0 1 12 5.6 5.4 5.4 0 0 1 21.5 12C19 16.4 12 21 12 21z'/></defs><g fill='url(#h)'><use href='#k' filter='url(#b)' transform='translate(-30 150) scale(6.4) rotate(-14 12 12)'/><use href='#k' filter='url(#a)' transform='translate(250 230) scale(5.2) rotate(12 12 12)'/><use href='#k' filter='url(#a)' transform='translate(150 470) scale(5.8) rotate(-6 12 12)'/><use href='#k' filter='url(#b)' transform='translate(-20 560) scale(4.4) rotate(18 12 12)'/><use href='#k' filter='url(#a)' transform='translate(270 640) scale(4.2) rotate(-20 12 12)'/><use href='#k' filter='url(#b)' transform='translate(230 -30) scale(4.8) rotate(8 12 12)'/></g><g fill='#fff'><circle cx='300' cy='255' r='2'/><circle cx='96' cy='200' r='1.6'/><circle cx='210' cy='520' r='2.2'/><circle cx='60' cy='610' r='1.4'/><circle cx='330' cy='690' r='1.8'/><circle cx='176' cy='96' r='1.4'/></g></svg>`)} center/cover no-repeat, linear-gradient(160deg,#c2185b,#7a0c3a)` },
+  gecemavisi:{ n:'Gece Mavisi', full:true, dark:true, me:'#7aa2ff', meTx:'#0b1230', them:'rgba(42,58,110,.85)', themTx:'#fff', bar:'rgba(20,30,70,.6)', bg:`${PATTERNS.stars('#c9d6ff')}, linear-gradient(160deg,#1b2a5c,#0b1230)` },
+  lavantafull:{ n:'Lavanta Rüyası', full:true, dark:true, me:'#ede4ff', meTx:'#3a2170', them:'rgba(60,30,120,.7)', themTx:'#fff', bar:'rgba(50,25,100,.55)', bg:`${PATTERNS.petals('#ffffff')}, linear-gradient(160deg,#a78bfa,#5b3fb8)` },
+  okyanusfull:{ n:'Derin Okyanus', full:true, dark:true, me:'#c8f4ff', meTx:'#05384a', them:'rgba(5,60,80,.7)', themTx:'#fff', bar:'rgba(5,50,70,.55)', bg:`${PATTERNS.dots('#ffffff')}, linear-gradient(160deg,#22b8cf,#0b5e7a)` },
+  gunbatimifull:{ n:'Gün Batımı Pembesi', full:true, dark:true, me:'#fff0d9', meTx:'#6b1a2e', them:'rgba(120,20,50,.6)', themTx:'#fff', bar:'rgba(110,20,45,.5)', bg:'linear-gradient(170deg,#ffb36b,#e2456b 60%,#8e2350)' },
+  ormanfull:{ n:'Orman', full:true, dark:true, me:'#d7f5c8', meTx:'#163a24', them:'rgba(10,40,20,.7)', themTx:'#fff', bar:'rgba(10,40,20,.55)', bg:`${PATTERNS.petals('#d7f5c8')}, linear-gradient(160deg,#3f7d4e,#163a24)` },
+  lilyumbeyaz:{ n:'Lilyum Beyaz', full:true, dark:false, me:'#e9d5ff', meTx:'#2a1450', them:'#ffffff', themTx:'#1d1d22', bar:'rgba(255,255,255,.85)', bg:`${PATTERNS.petals('#c9a7ff')}, linear-gradient(170deg,#fbf8f4,#f1e9f7)` }
 };
+// Kişisel sohbet teması: "Sadece bende" seçilirse ortak temanın yerine bu cihazda (ve aynı hesabın diğer cihazlarında) bu görünür
+const chatThemeKey = () => { const c = S.chatcfg || {}; const mine = ((c.personal || {})[ME]); return THEMES[mine] ? mine : (THEMES[c.theme] ? c.theme : 'klasik'); };
 function applyTheme(){
-  const t = THEMES[(S.chatcfg || {}).theme] || THEMES.klasik, ch = $('#chat');
+  const t = THEMES[chatThemeKey()] || THEMES.klasik, ch = $('#chat');
   ch.style.setProperty('--me-bg', t.me); ch.style.setProperty('--chat-bg', t.bg);
+  const set = (k, v) => v ? ch.style.setProperty(k, v) : ch.style.removeProperty(k);
+  set('--me-tx', t.meTx); set('--them-bg', t.them); set('--them-tx', t.themTx); set('--chat-bar', t.bar);
+  ch.classList.toggle('ct-full', !!t.full); ch.classList.toggle('ct-dark', !!(t.full && t.dark)); ch.classList.toggle('ct-light', !!(t.full && !t.dark));
 }
-function openThemeSheet(){
-  const cur = (S.chatcfg || {}).theme || 'klasik';
-  openSheet(`<h3>🎨 Sohbet Teması</h3><div class="theme-grid">${Object.entries(THEMES).map(([k, t]) => `<button data-th="${k}" class="${k === cur ? 'on' : ''}"><span style="background:${t.me}"></span>${t.n}</button>`).join('')}</div><label class="btn sec full" style="margin-top:12px">🖼️ Kendi fotoğrafını arka plan yap<input type="file" id="bgF" accept="image/*" hidden></label>${(S.chatcfg || {}).bgImage ? '<button class="btn ghost full" id="bgX" style="margin-top:6px">Arka plan fotoğrafını kaldır</button>' : ''}<p class="mut small center" style="margin-top:10px">Tema ikinizin sohbetinde de değişir.</p>`, b => {
+function openThemeSheet(mode){
+  const c = S.chatcfg || {}, mine = (c.personal || {})[ME];
+  mode = mode || (mine ? 'me' : 'both');
+  const cur = mode === 'me' ? (mine || '') : (c.theme || 'klasik');
+  const sw = t => t.full ? `background:${t.bg.replace(/center\/cover no-repeat,?/g, '')}` : `background:${t.me}`;
+  openSheet(`<h3>🎨 Sohbet Teması</h3>
+    <div class="seg" id="thMode"><button data-m="both" class="${mode === 'both' ? 'on' : ''}">İkimiz</button><button data-m="me" class="${mode === 'me' ? 'on' : ''}">Sadece bende</button></div>
+    <p class="mut small center" style="margin:8px 0 12px">${mode === 'me' ? 'Seçtiğin tema yalnızca senin ekranında görünür; ' + esc(nameOf(PARTNER)) + ' kendi temasını görür.' : 'Tema ikinizin sohbetinde de değişir.'}</p>
+    <div class="theme-grid">${Object.entries(THEMES).map(([k, t]) => `<button data-th="${k}" class="${k === cur ? 'on' : ''}"><span style="${sw(t)}"></span>${t.n}</button>`).join('')}</div>
+    ${mode === 'me' && mine ? '<button class="btn ghost full" id="thBack" style="margin-top:10px">Ortak temaya dön</button>' : ''}
+    <label class="btn sec full" style="margin-top:12px">🖼️ Kendi fotoğrafını arka plan yap<input type="file" id="bgF" accept="image/*" hidden></label>${c.bgImage ? '<button class="btn ghost full" id="bgX" style="margin-top:6px">Arka plan fotoğrafını kaldır</button>' : ''}`, b => {
     $('#bgF', b).onchange = e => { const f = e.target.files[0]; if (f) { closeSheet(); setChatBg(f); } };
     const bx = $('#bgX', b); if (bx) bx.onclick = () => { R('chatcfg/bgImage').remove(); closeSheet(); toast('Arka plan kaldırıldı'); };
-    b.onclick = e => { const x = e.target.closest('[data-th]'); if (!x || x.dataset.th === cur) return; R('chatcfg/theme').set(x.dataset.th); sysMsg(`🎨 ${nameOf(ME)} sohbet temasını "${THEMES[x.dataset.th].n}" yaptı`); closeSheet(); };
+    const tb = $('#thBack', b); if (tb) tb.onclick = () => { R(`chatcfg/personal/${ME}`).remove(); closeSheet(); toast('Ortak temaya dönüldü'); };
+    $('#thMode', b).onclick = e => { const m = e.target.closest('[data-m]'); if (m && m.dataset.m !== mode) openThemeSheet(m.dataset.m); };
+    $('.theme-grid', b).onclick = e => { const x = e.target.closest('[data-th]'); if (!x || x.dataset.th === cur) return;
+      if (mode === 'me') { R(`chatcfg/personal/${ME}`).set(x.dataset.th); toast(`🎨 "${THEMES[x.dataset.th].n}" yalnızca sende`); }
+      else { R('chatcfg/theme').set(x.dataset.th); sysMsg(`🎨 ${nameOf(ME)} sohbet temasını "${THEMES[x.dataset.th].n}" yaptı`); }
+      closeSheet(); };
   });
 }
 

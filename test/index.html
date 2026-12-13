@@ -102,12 +102,16 @@
   <!-- SOHBET -->
   <section id="chat" class="view">
     <header class="chat-top">
-      <button class="icon-btn" id="chatBack" aria-label="Geri">←</button>
-      <div class="chat-av" id="chatAv"></div>
-      <div class="who"><b id="chatName"></b><small id="chatSub"></small></div>
-      <button class="icon-btn" id="callAudioBtn" aria-label="Sesli ara">📞</button>
-      <button class="icon-btn" id="callVideoBtn" aria-label="Görüntülü ara">📹</button>
-      <button class="icon-btn heart-btn" id="heartBtn" aria-label="Kalp ritmi gönder">💓</button>
+      <div class="ct-l"><button class="icon-btn" id="chatBack" aria-label="Geri">←</button></div>
+      <div class="ct-mid">
+        <div class="chat-av" id="chatAv"></div>
+        <div class="who"><b id="chatName"></b><small id="chatSub"></small></div>
+      </div>
+      <div class="ct-r">
+        <button class="icon-btn" id="callAudioBtn" aria-label="Sesli ara">📞</button>
+        <button class="icon-btn" id="callVideoBtn" aria-label="Görüntülü ara">📹</button>
+        <button class="icon-btn heart-btn" id="heartBtn" aria-label="Kalp ritmi gönder">💓</button>
+      </div>
     </header>
     <div class="pin-bar net-bar hidden">📴 İnternet yok — yazdıkların bağlantı gelince otomatik gönderilecek</div>
     <div id="e2eBar" class="pin-bar e2e-bar hidden"></div>
@@ -118,9 +122,12 @@
     <div id="recBar" class="rec-bar hidden"><i class="rdot"></i><span id="recTime">0:00</span><button class="btn sec sm" id="recCancel">İptal</button><button class="btn sm" id="recSend">Gönder</button></div>
     <div class="composer">
       <div class="cbox">
-        <button class="plus" id="plusBtn" aria-label="Araçlar">+</button>
+        <button class="qcam" data-q="camera" aria-label="Kamera"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
         <textarea id="msgInput" rows="1" placeholder="Mesaj..."></textarea>
         <button class="send" id="sendBtn">🎤</button>
+        <button class="qbtn" data-q="photo" aria-label="Fotoğraf ve video"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg></button>
+        <button class="qbtn" data-q="gif" aria-label="GIF ve çıkartma"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h8l7-7V6a3 3 0 0 0-3-3h-4"/><path d="M14 21v-4a3 3 0 0 1 3-3h4"/></svg></button>
+        <button class="plus" id="plusBtn" aria-label="Araçlar">+</button>
       </div>
     </div>
     <div class="drawer" id="drawer">
