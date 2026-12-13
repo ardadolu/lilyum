@@ -1,7 +1,7 @@
 'use strict';
 /* Test sürümü: /test/ klasöründen açılınca ayrı oda + ayrı yerel depolama kullanır, gerçek verilere dokunmaz */
 const TEST = /\/test\//.test(location.pathname);
-const APP_VERSION = '2.1.0-b';
+const APP_VERSION = '2.2.2';
 if (TEST) {
   const P = 'T:', sp = Storage.prototype, g = sp.getItem, st = sp.setItem, rm = sp.removeItem;
   sp.getItem = function(k){ return g.call(this, P + k); };
@@ -847,8 +847,8 @@ function openChat(){
 }
 $('#chatBack').onclick = goHub;
 $('#heartBtn').onclick = () => sendSignal('heart');
-$('.chat-top .who').onclick = () => openChatMenu();
-$('#chatAv').onclick = () => openChatMenu();
+$('.chat-top .who').onclick = () => openChatInfo();
+$('#chatAv').onclick = () => openChatInfo();
 $('#callAudioBtn').onclick = () => startCall('audio');
 $('#callVideoBtn').onclick = () => startCall('video');
 
@@ -994,8 +994,12 @@ function bodyHTML(m, mine){
   if (media) return `<div class="media-wrap">${media}${t ? `<div class="bubble">${t}</div>` : ''}</div>`;
   const ec = emojiCount(m.text);
   if (ec) return `<div class="emoji-msg e${Math.min(ec, 4)}">${esc(m.text.trim())}</div>`;
+  const lu = m.text && !m.enc ? (String(m.text).match(/https?:\/\/[^\s<>"']+/i) || [])[0] : null;
+  if (lu) { const u = lu.replace(/[.,!?;:)\]]+$/, ''); return `<div class="lp-wrap"><a class="lp" data-lp="${esc(u)}" href="${esc(u)}" target="_blank" rel="noopener noreferrer"></a><div class="bubble">${linkifyHTML(t)}</div></div>`; }
   return `<div class="bubble">${t || '<span class="mut">…</span>'}</div>`;
 }
+// Mesajdaki bağlantıları tıklanabilir yap (metin önceden kaçışlanmış olmalı)
+function linkifyHTML(t){ return t.replace(/https?:\/\/[^\s<>"']+/gi, x => { const tail = (x.match(/[.,!?;:)\]]+$/) || [''])[0], u = tail ? x.slice(0, -tail.length) : x; return `<a class="mlink" href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>${tail}`; }); }
 function ghostHTML(m, mine){
   const seen = S.ghostSeen[m.key] || {};
   if (mine) return `<div class="bubble special ghost"><div class="sp-h">👻 Hayalet Mesaj</div><div class="mut small">${seen[PARTNER] ? 'Görüldü ve kayboldu' : 'Gönderildi · görülünce kaybolacak'}</div></div>`;
@@ -1165,7 +1169,8 @@ const isTouch = matchMedia('(pointer:coarse)').matches;
 function syncComposer(){
   input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 120) + 'px';
   const has = input.value.trim().length > 0;
-  sendBtn.textContent = has ? 'Gönder' : '🎤';
+  if (has) sendBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M21 4L3 11l7 3 3 7z"/><path d="M10 14l11-10"/></svg>'; else sendBtn.textContent = '🎤';
+  sendBtn.setAttribute('aria-label', has ? 'Gönder' : 'Sesli mesaj');
   const cb = input.closest('.cbox'); if (cb) cb.classList.toggle('has-text', has);
 }
 // Yazma çubuğundaki kısayollar (kamera, galeri, GIF): "+" menüsündeki aynı araçları çalıştırır
@@ -3433,21 +3438,21 @@ function openThemeSheet(mode){
   const c = S.chatcfg || {}, mine = (c.personal || {})[ME];
   mode = mode || (mine ? 'me' : 'both');
   const cur = mode === 'me' ? (mine || '') : (c.theme || 'klasik');
-  const sw = t => t.full ? `background:${t.bg.replace(/center\/cover no-repeat,?/g, '')}` : `background:${t.me}`;
+  const sw = t => t.full ? `background:${((t.bg.match(/linear-gradient\(.*\)\s*$/) || [])[0] || t.me)}` : `background:${t.me}`;
   openSheet(`<h3>🎨 Sohbet Teması</h3>
     <div class="seg" id="thMode"><button data-m="both" class="${mode === 'both' ? 'on' : ''}">İkimiz</button><button data-m="me" class="${mode === 'me' ? 'on' : ''}">Sadece bende</button></div>
     <p class="mut small center" style="margin:8px 0 12px">${mode === 'me' ? 'Seçtiğin tema yalnızca senin ekranında görünür; ' + esc(nameOf(PARTNER)) + ' kendi temasını görür.' : 'Tema ikinizin sohbetinde de değişir.'}</p>
-    <div class="theme-grid">${Object.entries(THEMES).map(([k, t]) => `<button data-th="${k}" class="${k === cur ? 'on' : ''}"><span style="${sw(t)}"></span>${t.n}</button>`).join('')}</div>
+    <b class="th-h">Tam ekran temalar</b><div class="theme-grid">${Object.entries(THEMES).filter(([, t]) => t.full).map(([k, t]) => `<button data-th="${k}" class="${k === cur ? 'on' : ''}"><span style="${sw(t)}"></span>${t.n}</button>`).join('')}</div><b class="th-h">Sadece balon rengi</b><div class="theme-grid">${Object.entries(THEMES).filter(([, t]) => !t.full).map(([k, t]) => `<button data-th="${k}" class="${k === cur ? 'on' : ''}"><span style="${sw(t)}"></span>${t.n}</button>`).join('')}</div>
     ${mode === 'me' && mine ? '<button class="btn ghost full" id="thBack" style="margin-top:10px">Ortak temaya dön</button>' : ''}
     <label class="btn sec full" style="margin-top:12px">🖼️ Kendi fotoğrafını arka plan yap<input type="file" id="bgF" accept="image/*" hidden></label>${c.bgImage ? '<button class="btn ghost full" id="bgX" style="margin-top:6px">Arka plan fotoğrafını kaldır</button>' : ''}`, b => {
     $('#bgF', b).onchange = e => { const f = e.target.files[0]; if (f) { closeSheet(); setChatBg(f); } };
     const bx = $('#bgX', b); if (bx) bx.onclick = () => { R('chatcfg/bgImage').remove(); closeSheet(); toast('Arka plan kaldırıldı'); };
     const tb = $('#thBack', b); if (tb) tb.onclick = () => { R(`chatcfg/personal/${ME}`).remove(); closeSheet(); toast('Ortak temaya dönüldü'); };
     $('#thMode', b).onclick = e => { const m = e.target.closest('[data-m]'); if (m && m.dataset.m !== mode) openThemeSheet(m.dataset.m); };
-    $('.theme-grid', b).onclick = e => { const x = e.target.closest('[data-th]'); if (!x || x.dataset.th === cur) return;
+    $$('.theme-grid', b).forEach(g => g.onclick = e => { const x = e.target.closest('[data-th]'); if (!x || x.dataset.th === cur) return;
       if (mode === 'me') { R(`chatcfg/personal/${ME}`).set(x.dataset.th); toast(`🎨 "${THEMES[x.dataset.th].n}" yalnızca sende`); }
       else { R('chatcfg/theme').set(x.dataset.th); sysMsg(`🎨 ${nameOf(ME)} sohbet temasını "${THEMES[x.dataset.th].n}" yaptı`); }
-      closeSheet(); };
+      closeSheet(); });
   });
 }
 
@@ -3586,7 +3591,7 @@ async function toggleShake(){
 function renderTopActions(){
   const el = $('#topActions'); if (!el) return;
   el.innerHTML = (INSTALL_EVT || (isIOS && !isStandalone()) ? '<button class="btn ghost sm" data-top="install" title="Uygulamayı yükle">📲</button>' : '')
-    + '<button class="btn ghost sm" data-top="panic" title="Yazım kuralları">📚</button><button class="btn ghost sm" data-top="settings" title="Ayarlar">⚙️</button>';
+    + '<button class="btn ghost sm" data-top="settings" title="Ayarlar">⚙️</button>';
 }
 $('#topActions').addEventListener('click', e => {
   const b = e.target.closest('[data-top]'); if (!b) return;
@@ -4024,11 +4029,25 @@ function loadYT(){
   return YT_READY;
 }
 function ytId(u){ u = String(u || '').trim(); const m = u.match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : (/^[A-Za-z0-9_-]{11}$/.test(u) ? u : null); }
+// YouTube dışı bağlantı ya da düz yazı → başlığı bul → YouTube'da ara (sunucudaki anahtarla; günlük ücretsiz kota)
+async function resolveToYt(raw){
+  raw = String(raw || '').trim(); if (!raw) { toast('Bir şarkı adı ya da bağlantı yaz'); return null; }
+  const direct = ytId(raw); if (direct) return direct;
+  let q = raw;
+  if (/^https?:\/\//i.test(raw)) {
+    toast('🔎 Şarkı bulunuyor…', 6000);
+    try { const r = await fetch('https://noembed.com/embed?url=' + encodeURIComponent(raw)); const j = await r.json(); q = [j.title, j.author_name].filter(Boolean).join(' '); } catch(e) { q = ''; }
+    if (!q) { toast('Bu bağlantıdan şarkı adı okunamadı — şarkı adını yazmayı dene', 4000); return null; }
+  }
+  try { const j = await workerCall('/yt', { q }); const it = j && j.items && j.items[0]; if (it && it.id) { toast('🎵 ' + it.title, 2500); return it.id; } toast(j && j.limit ? 'Bugünkü arama sınırı doldu — YouTube bağlantısı yapıştırabilirsin' : 'Şarkı bulunamadı', 4000); }
+  catch(e) { toast('Arama yapılamadı: ' + e.message, 4000); }
+  return null;
+}
 async function ytTitle(id){ try { const r = await fetch('https://noembed.com/embed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id)); const j = await r.json(); return j.title || ''; } catch(e) { return ''; } }
 function openSync(kind){
   const listen = kind === 'listen';
   openPage(listen ? '🎧 Birlikte Dinle' : '🍿 Birlikte İzle', (body, onClean) => {
-    body.innerHTML = `<div class="row" style="margin-bottom:10px"><input id="wUrl" placeholder="YouTube bağlantısı yapıştır" autocomplete="off"><button class="btn" id="wGo">${listen ? 'Ekle' : 'Aç'}</button></div>
+    body.innerHTML = `<div class="row" style="margin-bottom:10px"><input id="wUrl" placeholder="Şarkı adı ya da bağlantı (YouTube, Spotify, Apple Music…)" autocomplete="off"><button class="btn" id="wGo">${listen ? 'Ekle' : 'Aç'}</button></div>
       <div class="yt-wrap ${listen ? 'listen' : ''}"><div id="ytp"></div><div class="yt-empty" id="ytEmpty">${listen ? 'Bir şarkı ekle — ikinizde aynı anda çalsın 🎶' : 'Bir video aç — ikinizin ekranında aynı anda oynasın 🍿'}</div></div>
       <div class="status-pill" id="wStatus" style="margin-top:12px">${listen ? 'Şarkı yok' : 'Video yok'}</div>
       <div class="row2"><button class="btn sec" id="wSync">🔄 Eşitle</button>${listen ? '<button class="btn sec" id="wNext">⏭ Sıradaki</button>' : '<button class="btn sec" id="wVoice">🎧 Ses Odasına Gir</button>'}</div>
@@ -4083,7 +4102,7 @@ function openSync(kind){
     const iv = setInterval(() => apply(), 3000);
     onClean(() => { alive = false; ref.off('value', cb); clearInterval(iv); try { if (player) player.destroy(); } catch(e){} });
     $('#wGo', body).onclick = async () => {
-      const id = ytId($('#wUrl', body).value); if (!id) { toast('Geçerli bir YouTube bağlantısı gir'); return; }
+      const id = await resolveToYt($('#wUrl', body).value); if (!id) return;
       $('#wUrl', body).value = '';
       const title = await ytTitle(id);
       if (listen && data && data.vid) { ref.child('queue').push({ vid:id, title, by:ME, ts:TS }); toast('🎶 Sıraya eklendi'); }
@@ -4334,6 +4353,7 @@ async function pushTo(user, payload, opt = {}){
   const url = pushUrl(); if (!url || !user) return null;
   const nk = user === PARTNER && (S.nick || {})[PARTNER]; if (nk && payload) { const rn = USERS[ME].name; payload = Object.assign({}, payload, { title:String(payload.title || '').split(rn).join(nk), body:String(payload.body || '').split(rn).join(nk) }); }
   if (!opt.force && user === PARTNER && (S.presence || {}).online) return null;
+  if (user === PARTNER && (pushPrefs(user).muteUntil || 0) > now() && !['call', 'sos'].includes((payload || {}).tag)) return null;
   if (!Object.keys((S.push || {})[user] || {}).length) return null;
   try { return await workerCall('/push', { to:user, payload, urgency:opt.urgency || 'high', ttl:opt.ttl || PUSH_TTL[(payload || {}).tag] || 86400 }); }
   catch(e) { console.warn('push gönderim', e); return null; }
@@ -5974,17 +5994,25 @@ function openVisits(){
     onClean(() => ref.off('value', cb));
   });
 }
+let WS_PICK = null;
 function openWeekSong(){
   openPage('🎶 Haftanın Şarkısı', (body, onClean) => {
     const ref = R('weeksong'); let d = {}; const wk = weekKey(new Date(now()));
     const draw = () => {
       const w = d[wk] || {}, mine = w[ME], his = w[PARTNER], past = Object.keys(d).filter(k => k !== wk).sort().reverse();
-      const song = (u, s2) => s2 ? `<div class="song"><span>🎵</span><div><b>${esc(s2.title)}</b><small>${esc(nameOf(u))}${s2.note ? ' · “' + esc(s2.note) + '”' : ''}</small></div>${s2.link ? `<a class="mini-btn" href="${esc(s2.link)}" target="_blank" rel="noopener">▶</a>` : ''}${s2.link && ytId(s2.link) ? `<button class="mini-btn" data-lq="${esc(s2.link)}">🎧</button>` : ''}</div>` : `<div class="song mut"><span>⏳</span><div><b>${esc(nameOf(u))} henüz seçmedi</b></div></div>`;
+      const song = (u, s2) => s2 ? `<div class="song">${s2.art ? `<img class="ws-art" src="${esc(s2.art)}" alt="">` : '<span>🎵</span>'}${s2.preview ? `<button class="mini-btn ws-pv" data-mus="ws-${esc(u)}-${esc(String(s2.ts || 0))}" data-pv="${esc(s2.preview)}"><span class="mp">▶</span></button>` : ''}<div><b>${esc(s2.title)}</b><small>${esc(nameOf(u))}${s2.note ? ' · “' + esc(s2.note) + '”' : ''}</small></div>${s2.link ? `<a class="mini-btn" href="${esc(s2.link)}" target="_blank" rel="noopener">▶</a>` : ''}${s2.link && ytId(s2.link) ? `<button class="mini-btn" data-lq="${esc(s2.link)}">🎧</button>` : ''}</div>` : `<div class="song mut"><span>⏳</span><div><b>${esc(nameOf(u))} henüz seçmedi</b></div></div>`;
       body.innerHTML = `<div class="dq-card"><small>${wk.replace('-W', ' · ')}. hafta</small><p>Bu hafta ona hangi şarkıyı armağan ediyorsun?</p></div>
         ${song(ME, mine)}${song(PARTNER, his)}
-        ${mine ? '' : '<div class="stack" style="margin-top:12px"><input id="wsT" maxlength="80" placeholder="Şarkı adı – sanatçı"><input id="wsL" placeholder="YouTube/Spotify bağlantısı (isteğe bağlı)"><input id="wsN" maxlength="80" placeholder="Neden bu şarkı?"><button class="btn pink full" id="wsS">🎁 Armağan Et</button></div>'}
+        ${mine ? '' : '<div class="stack" style="margin-top:12px"><div class="row2"><input id="wsQ" placeholder="🔎 Şarkı ya da sanatçı ara" autocomplete="off"><button class="btn sec" id="wsGo">Ara</button></div><div id="wsR" class="stack"></div><input id="wsT" maxlength="80" placeholder="Şarkı adı – sanatçı"><input id="wsL" placeholder="YouTube/Spotify bağlantısı (isteğe bağlı)"><input id="wsN" maxlength="80" placeholder="Neden bu şarkı?"><button class="btn pink full" id="wsS">🎁 Armağan Et</button></div>'}
         ${past.length ? '<div class="section-title" style="padding:14px 0 6px">Çalma listemiz</div>' + past.map(k => ['arda','yagmur'].map(u => (d[k] || {})[u] ? song(u, d[k][u]) : '').join('')).join('') : ''}`;
-      const sv = $('#wsS', body); if (sv) sv.onclick = () => { const t = $('#wsT', body).value.trim(); if (!t) return; let l = $('#wsL', body).value.trim(); if (l && !/^https?:\/\//.test(l)) l = 'https://' + l; ref.child(`${wk}/${ME}`).set({ title:t, link:l || null, note:$('#wsN', body).value.trim() || null, ts:TS }); pushTo(PARTNER, { title:'🎶 Haftanın şarkısı', body:`${nameOf(ME)} sana bir şarkı armağan etti: ${t}`, tag:'song', url:'./' }); };
+      const wq = $('#wsQ', body);
+      if (wq) { const go = async () => { const q = wq.value.trim(); if (!q) return; const r = $('#wsR', body); r.innerHTML = '<p class="mut small">Aranıyor…</p>';
+        try { const list = await itunesSearch(q); r.innerHTML = list.slice(0, 8).map((x, i) => `<button class="pe-r" data-wi="${i}"><img src="${esc(x.artworkUrl60 || '')}" alt=""><span><b>${esc(x.trackName)}</b><br><small class="mut">${esc(x.artistName || '')}</small></span></button>`).join('') || '<p class="mut small">Sonuç yok</p>';
+          r.onclick = e => { const it = e.target.closest('[data-wi]'); if (!it) return; const x = list[+it.dataset.wi]; WS_PICK = { title:`${x.trackName} – ${x.artistName || ''}`.trim().slice(0, 80), art:x.artworkUrl100 || x.artworkUrl60 || null, preview:x.previewUrl || null, url:x.trackViewUrl || null }; $('#wsT', body).value = WS_PICK.title; r.innerHTML = `<p class="small">✅ Seçildi: <b>${esc(WS_PICK.title)}</b></p>`; };
+        } catch(e) { r.innerHTML = `<p class="mut small">Arama yapılamadı: ${esc(e.message)}</p>`; } };
+        $('#wsGo', body).onclick = go; wq.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; }
+      $$('.ws-pv', body).forEach(b => b.onclick = () => musToggle(b.dataset.mus, b.dataset.pv)); musSync();
+      const sv = $('#wsS', body); if (sv) sv.onclick = () => { const t = $('#wsT', body).value.trim(); if (!t) return; let l = $('#wsL', body).value.trim(); if (l && !/^https?:\/\//.test(l)) l = 'https://' + l; const pk = WS_PICK && WS_PICK.title === t ? WS_PICK : null; ref.child(`${wk}/${ME}`).set({ title:t, link:l || (pk && pk.url) || null, note:$('#wsN', body).value.trim() || null, art:pk ? pk.art : null, preview:pk ? pk.preview : null, ts:TS }); pushTo(PARTNER, { title:'🎶 Haftanın şarkısı', body:`${nameOf(ME)} sana bir şarkı armağan etti: ${t}`, tag:'song', url:'./' }); };
       $$('[data-lq]', body).forEach(b => b.onclick = async () => { const id = ytId(b.dataset.lq); const title = await ytTitle(id); const r = R('listen'); r.once('value').then(s2 => { const v = s2.val(); if (v && v.vid) r.child('queue').push({ vid:id, title, by:ME, ts:TS }); else r.update({ vid:id, title, playing:true, pos:0, at:now(), by:ME }); toast('🎧 Birlikte Dinle’ye eklendi'); }); });
     };
     const cb = ref.on('value', s => { d = s.val() || {}; const t = $('#wsT', body); if (!t || !t.value) draw(); });
@@ -7078,3 +7106,388 @@ closeLightbox = function(){ LB.active = false; LB.z = 1; LB.x = LB.y = 0; if (LB
     startApp(u);
   });
 })();
+
+/* =========================================================
+   2. AŞAMA — Instagram tarzı ana sayfa, profil, arşiv, etkinlik, uygulama temaları
+   (Eski özelliklerin hepsi yerinde; yalnızca yeni yollar eklendi.)
+   ========================================================= */
+const ICO = {
+  home:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>',
+  homeF:'<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>',
+  games:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".9" fill="currentColor"/><circle cx="18" cy="13.6" r=".9" fill="currentColor"/></svg>',
+  add:'<svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/></svg>',
+  album:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg>',
+  heart:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-9-8.6A4.8 4.8 0 0 1 12 6.4a4.8 4.8 0 0 1 9 5c-2 4.2-9 8.6-9 8.6z"/></svg>',
+  dm:'<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 4L3 11l7 3 3 7z"/><path d="M10 14l11-10"/></svg>',
+  menu:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+  link:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+  note:'<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M9 17.5A2.5 2.5 0 1 1 6.5 15H9V4l11-2v13.5a2.5 2.5 0 1 1-2.5-2.5H20V6.2L11 8v9.5z"/></svg>',
+  grid:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>',
+  bolt:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  archive:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10h14V9M10 13h4"/></svg>'
+};
+const safeLink = u => { try { const x = new URL(String(u || '').trim()); return x.protocol === 'https:' ? x.href : null; } catch(e) { return null; } };
+const linkLabel = u => { try { const x = new URL(u); return (x.hostname.replace(/^www\./, '') + x.pathname.replace(/\/$/, '')).slice(0, 40); } catch(e) { return u; } };
+function showImg(url){
+  const lb = $('#lightbox'), img = $('#lightbox img'), vid = $('#lightbox video');
+  try { vid.pause(); } catch(e) {} vid.style.display = 'none'; img.style.display = ''; img.src = url;
+  $('#lbDl').href = dlUrl(url); $('#lbDl').dataset.src = url; lb.classList.add('show', 'dlv');
+}
+function unreadCount(){
+  const rd = (S.reads || {})[ME] || 0; let n = 0;
+  for (let i = MSGS.length - 1; i >= 0; i--) { const m = MSGS[i]; if (m.ts <= rd) break; if (m.sender !== ME && m.type !== 'system') n++; }
+  return n;
+}
+
+/* ---- Hikâye arşivi: süresi dolan hikâyeler silinmeden önce arşive taşınır ---- */
+cleanupStories = function(){
+  Object.entries(S.stories || {}).forEach(([id, v]) => {
+    if (!v || v.by !== ME || !(v.exp < now())) return;
+    const seen = Object.keys((S.storySeen || {})[id] || {}).filter(x => x !== ME);
+    R('storyArchive/' + id).set(Object.assign({}, v, { seenBy:seen.length ? seen : null }))
+      .then(() => { R('stories/' + id).remove(); R('storySeen/' + id).remove(); }).catch(() => {});
+  });
+};
+function storyTile(id, v, extra = ''){
+  if (v.kind === 'text') return `<button class="ar-it ar-text" data-sid="${esc(id)}" style="background:${esc(v.bg || '#333')}"><span>${esc(String(v.text || '').slice(0, 60))}</span>${extra}</button>`;
+  return `<button class="ar-it" data-sid="${esc(id)}"><img loading="lazy" src="${esc(cldThumb(v.url, 300))}" alt="">${extra}</button>`;
+}
+function openArchive(tab = 'story', who = null){
+  openPage('Arşiv', (body, onClean) => {
+    let arch = {}, ayn = {};
+    const draw = () => {
+      let h = `<div class="seg" id="arSeg"><button data-t="story" class="${tab === 'story' ? 'on' : ''}">Hikâyeler</button><button data-t="aynian" class="${tab === 'aynian' ? 'on' : ''}">Aynı An</button></div>`;
+      if (tab === 'story') {
+        const all = Object.entries(arch).concat(Object.entries(S.stories || {})).filter(([, v]) => v && (!who || v.by === who)).sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0));
+        const groups = {}; all.forEach(e => { const d = new Date(e[1].ts || 0); const k = d.toLocaleDateString('tr-TR', { month:'long', year:'numeric' }); (groups[k] = groups[k] || []).push(e); });
+        h += all.length ? Object.entries(groups).map(([k, list]) => `<div class="ar-h">${esc(k)}</div><div class="ar-grid">${list.map(([id, v]) => storyTile(id, v, `<i class="ar-d">${new Date(v.ts).getDate()}</i>${v.by !== ME ? `<i class="ar-by">${esc(nameOf(v.by).slice(0, 1))}</i>` : ''}`)).join('')}</div>`).join('')
+          : '<p class="mut center" style="padding:40px 10px">Henüz arşivde hikâye yok. Bundan sonra süresi dolan hikâyeler buraya gelecek.</p>';
+      } else {
+        const days = Object.keys(ayn).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort().reverse();
+        h += days.length ? days.map(k => { const x = ayn[k] || {}; const ph = ['arda', 'yagmur'].filter(u => x[u] && x[u].url && (!who || u === who));
+          return ph.length ? `<div class="ar-h">${esc(fmtDate(parseD(k)))}</div><div class="ar-grid">${ph.map(u => `<button class="ar-it" data-img="${esc(x[u].url)}"><img loading="lazy" src="${esc(cldThumb(x[u].url, 300))}" alt=""><i class="ar-by">${esc(nameOf(u).slice(0, 1))}</i></button>`).join('')}</div>` : ''; }).join('')
+          : '<p class="mut center" style="padding:40px 10px">Henüz Aynı An fotoğrafı yok.</p>';
+      }
+      body.innerHTML = h;
+    };
+    body.onclick = e => {
+      const sg = e.target.closest('#arSeg [data-t]'); if (sg) { tab = sg.dataset.t; draw(); return; }
+      const im = e.target.closest('[data-img]'); if (im) { showImg(im.dataset.img); return; }
+      const st = e.target.closest('[data-sid]'); if (st) { const id = st.dataset.sid; const v = arch[id] || (S.stories || {})[id]; if (v) openArchivedStory(id, v, !!arch[id]); }
+    };
+    R('storyArchive').once('value').then(s => { arch = s.val() || {}; draw(); });
+    R('aynian').once('value').then(s => { ayn = s.val() || {}; draw(); });
+    draw();
+  }, { back:() => openProfile(who || ME) });
+}
+function openArchivedStory(id, v, archived){
+  const when = new Date(v.ts || 0).toLocaleString('tr-TR', { day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  const prev = v.kind === 'text' ? `<div class="ar-big" style="background:${esc(v.bg || '#333')}"><span>${esc(v.text || '')}</span></div>` : `<img class="ar-bigimg" src="${esc(cldThumb(v.url, 900))}" alt="" data-full="${esc(v.url)}">`;
+  const mine = v.by === ME, hls = Object.entries((((S.profiles || {})[ME] || {}).hl) || {});
+  openSheet(`<h3>${esc(nameOf(v.by))} · <small class="mut">${esc(when)}</small></h3>${prev}
+    ${v.seenBy && v.seenBy.length ? `<p class="mut small center" style="margin-top:6px">👁️ ${esc(v.seenBy.map(nameOf).join(', '))} gördü</p>` : ''}
+    <div class="stack" style="margin-top:12px">
+      ${v.kind !== 'text' ? '<button class="sheet-item" data-ax="dl">⬇️ Kaydet (asıl kalite)</button>' : ''}
+      ${mine ? `<button class="sheet-item" data-ax="hl">⭐ Öne çıkanlara ekle</button>${hls.length ? `<div class="hl-pick">${hls.map(([hid, x]) => `<button data-hl="${esc(hid)}">${esc(x.t || 'Öne çıkan')}</button>`).join('')}</div>` : ''}` : ''}
+      ${mine && archived ? '<button class="sheet-item danger-txt" data-ax="del">🗑️ Arşivden sil</button>' : ''}
+    </div>`, b => {
+    const bi = $('.ar-bigimg', b); if (bi) bi.onclick = () => { closeSheet(); showImg(bi.dataset.full); };
+    b.onclick = e => {
+      const hp = e.target.closest('[data-hl]'); if (hp) { R(`profiles/${ME}/hl/${hp.dataset.hl}/items/${id}`).set(v.ts || now()); toast('⭐ Öne çıkanlara eklendi'); closeSheet(); return; }
+      const x = e.target.closest('[data-ax]'); if (!x) return;
+      if (x.dataset.ax === 'dl') saveMedia(v.url, 'lilyum-hikaye-' + ymd(new Date(v.ts || 0)));
+      if (x.dataset.ax === 'hl') { const t = prompt('Öne çıkan başlığı (ör. Tatil, İlk buluşma):', ''); if (t && t.trim()) { const hid = R(`profiles/${ME}/hl`).push().key; R(`profiles/${ME}/hl/${hid}`).set({ t:t.trim().slice(0, 24), cover:v.kind === 'text' ? null : v.url, coverBg:v.kind === 'text' ? (v.bg || null) : null, ts:TS, items:{ [id]:v.ts || now() } }); toast('⭐ Öne çıkan oluşturuldu'); closeSheet(); } }
+      if (x.dataset.ax === 'del') { if (x.dataset.armed) { R('storyArchive/' + id).remove(); closeSheet(); toast('Arşivden silindi'); openArchive('story'); } else { x.dataset.armed = 1; x.textContent = '🗑️ Emin misin? Bir daha dokun'; } }
+    };
+  });
+}
+function openHighlight(u, hid){
+  const h = ((((S.profiles || {})[u] || {}).hl) || {})[hid]; if (!h) return;
+  openPage(esc(h.t || 'Öne çıkan'), body => {
+    body.innerHTML = '<p class="mut center">Yükleniyor…</p>';
+    R('storyArchive').once('value').then(s => {
+      const arch = s.val() || {}, ids = Object.keys(h.items || {}).sort((a, b) => (h.items[a] || 0) - (h.items[b] || 0));
+      const list = ids.map(id => [id, arch[id] || (S.stories || {})[id]]).filter(([, v]) => v);
+      body.innerHTML = (list.length ? `<div class="ar-grid">${list.map(([id, v]) => storyTile(id, v)).join('')}</div>` : '<p class="mut center">Bu öne çıkan boş.</p>')
+        + (u === ME ? '<button class="btn ghost full" id="hlDel" style="margin-top:18px">Öne çıkanı kaldır</button>' : '');
+      body.onclick = e => { const st = e.target.closest('[data-sid]'); if (st) { const v = arch[st.dataset.sid] || (S.stories || {})[st.dataset.sid]; if (v) openArchivedStory(st.dataset.sid, v, !!arch[st.dataset.sid]); } };
+      const d = $('#hlDel', body); if (d) armConfirm(d, () => { R(`profiles/${ME}/hl/${hid}`).remove(); openProfile(ME); });
+    });
+  }, { back:() => openProfile(u) });
+}
+
+/* ---- Profil (Instagram tarzı) ---- */
+function openProfile(u = ME){
+  const isMe = u === ME;
+  openPage(esc(USERS[u] ? u : nameOf(u)), (body, onClean) => {
+    if (isMe) { $('#pageRight').innerHTML = `<button class="icon-btn" id="pfMenu" aria-label="Ayarlar">${ICO.menu}</button>`; $('#pfMenu').onclick = openSettings; }
+    let memN = null, stN = null, tab = 'posts', mem = {}, ayn = {};
+    const days = (() => { const c = ((S.special || {}).core || {}).together; return c ? Math.max(0, dDiff(parseD(c), today0())) : null; })();
+    const draw = () => {
+      const p = (S.profiles || {})[u] || {}, link = safeLink(p.link), song = p.song || null, hls = Object.entries(p.hl || {}).sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
+      const ring = activeStories(u).length ? (u !== ME && storyUnseen(u) ? '' : 'seen') : 'plain';
+      const posts = Object.entries(mem).filter(([, v]) => v && v.img && (!v.by || v.by === u)).sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0));
+      const aynList = Object.keys(ayn).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && ayn[k] && ayn[k][u] && ayn[k][u].url).sort().reverse();
+      body.innerHTML = `<div class="pf-head">
+          <div class="ring ${ring}" id="pfAv">${avatar(u, 'xl')}</div>
+          <div class="pf-stats"><div><b>${days == null ? '–' : days.toLocaleString('tr-TR')}</b><span>gün</span></div><div><b>${memN == null ? '…' : memN.toLocaleString('tr-TR')}</b><span>anı</span></div><div><b>${stN == null ? '…' : stN.toLocaleString('tr-TR')}</b><span>hikâye</span></div></div>
+        </div>
+        <div class="pf-bio"><b>${esc(nameOf(u))}</b>${USERS[u] ? `<span class="mut">${esc(USERS[u].city)}</span>` : ''}
+          ${p.bio ? `<p>${esc(p.bio)}</p>` : (isMe ? '<p class="mut">Kendinden bahset…</p>' : '')}
+          ${link ? `<a class="pf-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${ICO.link}${esc(linkLabel(link))}</a>` : ''}
+          ${song ? `<button class="pf-song" data-mus="pf-${u}">${ICO.note}<span><b>${esc(song.t || '')}</b>${song.a ? ' · ' + esc(song.a) : ''}</span><span class="mp">▶</span></button>` : ''}
+        </div>
+        <div class="pf-btns">${isMe ? '<button class="btn sec" id="pfEdit">Profili düzenle</button>' : '<button class="btn sec" id="pfMsg">Mesaj</button>'}<button class="btn sec" id="pfArch">Arşiv</button></div>
+        <div class="pf-hl">${hls.map(([hid, x]) => `<button data-hl="${esc(hid)}"><span class="pf-hlc" style="${x.cover ? `background-image:url('${esc(cldThumb(x.cover, 160))}')` : `background:${esc(x.coverBg || '#444')}`}"></span><small>${esc(x.t || '')}</small></button>`).join('')}${isMe ? '<button id="pfHlNew"><span class="pf-hlc pf-hlplus">+</span><small>Yeni</small></button>' : ''}</div>
+        <div class="pf-tabs"><button data-pt="posts" class="${tab === 'posts' ? 'on' : ''}" aria-label="Anılar">${ICO.grid}</button><button data-pt="aynian" class="${tab === 'aynian' ? 'on' : ''}" aria-label="Aynı An">${ICO.bolt}</button><button data-pt="story" class="${tab === 'story' ? 'on' : ''}" aria-label="Hikâyeler">${ICO.clock}</button></div>
+        <div class="pf-grid">${tab === 'posts' ? (posts.length ? posts.map(([, v]) => `<button data-img="${esc(v.img)}"><img loading="lazy" src="${esc(cldThumb(v.img, 300))}" alt=""></button>`).join('') : '<p class="mut center pf-empty">Henüz anı yok</p>')
+          : tab === 'aynian' ? (aynList.length ? aynList.map(k => `<button data-img="${esc(ayn[k][u].url)}"><img loading="lazy" src="${esc(cldThumb(ayn[k][u].url, 300))}" alt=""></button>`).join('') : '<p class="mut center pf-empty">Henüz Aynı An yok</p>')
+          : '<p class="mut center pf-empty"><button class="btn sec" id="pfArch2">Hikâye arşivini aç</button></p>'}</div>
+        ${isMe ? '<button class="btn ghost full" id="pfOut" style="margin-top:22px">Çıkış Yap</button>' : ''}`;
+      musSync();
+    };
+    body.onclick = e => {
+      const t = e.target;
+      if (t.closest('#pfAv')) { if (activeStories(u).length) openStoryViewer(u); else if (isMe) openProfileSheet(); return; }
+      if (t.closest('#pfEdit')) { openProfileEdit(); return; }
+      if (t.closest('#pfMsg')) { openChat(); return; }
+      if (t.closest('#pfArch') || t.closest('#pfArch2')) { openArchive('story', u === ME ? null : u); return; }
+      if (t.closest('#pfHlNew')) { toast('Arşivden bir hikâye seç → "Öne çıkanlara ekle"', 3500); openArchive('story'); return; }
+      if (t.closest('#pfOut')) { const lb = $('#logoutBtn'); if (lb) lb.click(); return; }
+      const hl = t.closest('[data-hl]'); if (hl) { openHighlight(u, hl.dataset.hl); return; }
+      const pt = t.closest('[data-pt]'); if (pt) { tab = pt.dataset.pt; draw(); return; }
+      const im = t.closest('[data-img]'); if (im) { showImg(im.dataset.img); return; }
+      const sg = t.closest('.pf-song'); if (sg) { const s = ((S.profiles || {})[u] || {}).song; if (s && s.p) musToggle('pf-' + u, s.p); else if (s) toast('🎵 Önizleme yok', 2000); }
+    };
+    R('memories').once('value').then(s => { mem = s.val() || {}; memN = Object.values(mem).filter(v => v && (!v.by || v.by === u)).length; draw(); });
+    R('storyArchive').once('value').then(s => { stN = Object.values(s.val() || {}).filter(v => v && v.by === u).length + activeStories(u).length; draw(); });
+    R('aynian').once('value').then(s => { ayn = s.val() || {}; draw(); });
+    const pr = R('profiles/' + u), cb = pr.on('value', () => draw()); onClean(() => pr.off('value', cb));
+    draw();
+  });
+}
+function openProfileEdit(){
+  const p = (S.profiles || {})[ME] || {}; let song = p.song || null;
+  openSheet(`<h3>Profili düzenle</h3><div class="stack">
+    <button class="btn sec" id="peAv">📷 Profil fotoğrafını değiştir</button>
+    <label class="mut small" for="peBio">Açıklama</label><textarea id="peBio" maxlength="150" rows="3" placeholder="Kendinden bahset…">${esc(p.bio || '')}</textarea>
+    <label class="mut small" for="peLink">Bağlantı (https://…)</label><input id="peLink" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://open.spotify.com/…" value="${esc(p.link || '')}">
+    <label class="mut small" for="peQ">Profil şarkısı</label>
+    <div id="peSong"></div>
+    <div class="row2"><input id="peQ" placeholder="Şarkı ya da sanatçı ara" autocomplete="off"><button class="btn sec" id="peGo">Ara</button></div>
+    <div id="peRes" class="stack"></div>
+    <button class="btn pink full" id="peSave">Kaydet</button></div>`, b => {
+    const showSong = () => { $('#peSong', b).innerHTML = song ? `<div class="pe-cur">${song.art ? `<img src="${esc(song.art)}" alt="">` : ''}<span><b>${esc(song.t)}</b><br><small class="mut">${esc(song.a || '')}</small></span><button class="btn ghost sm" id="peSx">Kaldır</button></div>` : '<p class="mut small">Şarkı seçilmedi</p>'; const x = $('#peSx', b); if (x) x.onclick = () => { song = null; showSong(); }; };
+    showSong();
+    $('#peAv', b).onclick = () => { closeSheet(); openProfileSheet(); };
+    const search = async () => { const q = $('#peQ', b).value.trim(); if (!q) return; const r = $('#peRes', b); r.innerHTML = '<p class="mut small">Aranıyor…</p>';
+      try { const list = await itunesSearch(q); r.innerHTML = list.slice(0, 8).map((x, i) => `<button class="pe-r" data-i="${i}"><img src="${esc(x.artworkUrl60 || '')}" alt=""><span><b>${esc(x.trackName)}</b><br><small class="mut">${esc(x.artistName || '')}</small></span></button>`).join('') || '<p class="mut small">Sonuç yok</p>';
+        r.onclick = e => { const it = e.target.closest('[data-i]'); if (!it) return; const x = list[+it.dataset.i]; song = { t:x.trackName, a:x.artistName || '', art:x.artworkUrl100 || x.artworkUrl60 || null, p:x.previewUrl || null, u:x.trackViewUrl || null }; r.innerHTML = ''; showSong(); };
+      } catch(e) { r.innerHTML = `<p class="mut small">Arama yapılamadı: ${esc(e.message)}</p>`; } };
+    $('#peGo', b).onclick = search; $('#peQ', b).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); search(); } };
+    $('#peSave', b).onclick = async () => {
+      const raw = $('#peLink', b).value.trim(), link = raw ? safeLink(/^https?:\/\//i.test(raw) ? raw.replace(/^http:/i, 'https:') : 'https://' + raw) : null;
+      if (raw && !link) { toast('Bağlantı geçerli değil'); return; }
+      await R('profiles/' + ME).update({ bio:$('#peBio', b).value.trim().slice(0, 150) || null, link, song });
+      closeSheet(); toast('✅ Profil güncellendi');
+    };
+  });
+}
+
+/* ---- Etkinlik (♡) ---- */
+const ACT_KEY = 'dh_act_seen';
+function activityItems(){
+  const out = [];
+  activeStories(PARTNER).forEach(([id, v]) => out.push({ ts:v.ts, u:PARTNER, t:'yeni bir hikâye paylaştı', img:v.kind === 'text' ? null : v.url, go:() => openStoryViewer(PARTNER) }));
+  for (let i = MSGS.length - 1, n = 0; i >= 0 && n < 60; i--) { const m = MSGS[i]; if (m.type === 'system' && m.text) { n++; out.push({ ts:m.ts, u:null, t:m.text, go:openChat }); } }
+  const ay = S.aynian || {}; Object.keys(ay).forEach(k => { const x = ay[k] || {}; ['arda', 'yagmur'].forEach(u => { if (u !== ME && x[u] && x[u].url) out.push({ ts:x[u].ts || 0, u, t:'Aynı An fotoğrafını paylaştı', img:x[u].url, go:() => openArchive('aynian') }); }); });
+  return out.filter(x => x.ts).sort((a, b) => b.ts - a.ts).slice(0, 80);
+}
+function hasNewActivity(){ const seen = +lsGet(ACT_KEY, '0') || 0; return activityItems().some(x => x.ts > seen && x.u !== ME); }
+function openActivity(){
+  openPage('Etkinlik', body => {
+    const items = activityItems(), seen = +lsGet(ACT_KEY, '0') || 0; lsSet(ACT_KEY, String(now())); renderHubTop();
+    const day = ts => { const d = Math.floor((today0().getTime() - new Date(new Date(ts).toDateString()).getTime()) / 864e5); return d <= 0 ? 'Bugün' : d === 1 ? 'Dün' : d < 7 ? 'Bu hafta' : 'Daha önce'; };
+    let last = '';
+    body.innerHTML = items.length ? items.map((x, i) => { const g = day(x.ts), h = g !== last ? `<div class="ar-h">${g}</div>` : ''; last = g;
+      return `${h}<button class="act-it ${x.ts > seen ? 'new' : ''}" data-i="${i}">${x.u ? avatar(x.u, 'sm') : '<span class="act-ic">✨</span>'}<span class="act-t">${x.u ? `<b>${esc(nameOf(x.u))}</b> ` : ''}${esc(x.t)} <small class="mut">${fmtTime(x.ts)}</small></span>${x.img ? `<img src="${esc(cldThumb(x.img, 120))}" alt="">` : ''}</button>`; }).join('')
+      : '<p class="mut center" style="padding:40px 10px">Henüz bir hareket yok</p>';
+    body.onclick = e => { const it = e.target.closest('[data-i]'); if (it) { const x = items[+it.dataset.i]; if (x && x.go) x.go(); } };
+  });
+}
+
+/* ---- Paylaş (+) ---- */
+function openShareMenu(){
+  openSheet(`<h3>Paylaş</h3>
+    <button class="sheet-item" data-sh="story">📸 Hikâye</button>
+    <button class="sheet-item" data-sh="note">💭 Not</button>
+    <button class="sheet-item" data-sh="aynian">⚡ Aynı An</button>
+    <button class="sheet-item" data-sh="mem">🖼️ Anı albümü</button>`, b => {
+    b.onclick = e => { const x = e.target.closest('[data-sh]'); if (!x) return; const k = x.dataset.sh; closeSheet();
+      if (k === 'story') openStoryAdd(); if (k === 'note') openNoteSheet(); if (k === 'mem') openAlbum();
+      if (k === 'aynian') { const c = $('#aynianCard [data-act="aynian"]'); if (c) c.click(); else { const t = $('#aynianCard'); if (t) t.scrollIntoView({ behavior:'smooth' }); } } };
+  });
+}
+
+/* ---- Ana sayfa: üst çubuk, sekmeler, alt çubuk ---- */
+function renderHubTop(){
+  let el = $('#igTop'); const ta = $('.top-actions'); if (!ta) return;
+  if (!el) { el = document.createElement('span'); el.id = 'igTop'; el.className = 'ig-top'; ta.insertBefore(el, ta.firstChild); }
+  const n = ME ? unreadCount() : 0;
+  el.innerHTML = `<button class="icon-btn" data-top="act" aria-label="Etkinlik">${ICO.heart}${ME && hasNewActivity() ? '<i class="ig-dot"></i>' : ''}</button><button class="icon-btn" data-top="dm" aria-label="Sohbet">${ICO.dm}${n ? `<i class="ig-badge">${n > 99 ? '99+' : n}</i>` : ''}</button>`;
+}
+document.addEventListener('click', e => { const t = e.target.closest('#igTop [data-top]'); if (!t) return; if (t.dataset.top === 'act') openActivity(); else openChat(); });
+function setHubTab(t){
+  $('#hub').dataset.tab = t; const sc = $('.hub-scroll'); if (sc) sc.scrollTop = 0; renderTabbar();
+}
+renderTabbar = function(){
+  const el = $('#tabbar'); if (!el || !ME) return;
+  const tab = $('#hub').dataset.tab || 'home';
+  el.innerHTML = `<button data-nv="home" aria-label="Ana sayfa">${tab === 'home' ? ICO.homeF : ICO.home}</button><button data-nv="games" aria-label="Oyunlar" class="${tab === 'games' ? 'on' : ''}">${ICO.games}</button><button data-nv="add" aria-label="Paylaş">${ICO.add}</button><button data-nv="album" aria-label="Anılar">${ICO.album}</button><button data-nv="me" aria-label="Profil" class="tb-me">${avatar(ME, 'xs')}</button>`;
+  renderHubTop();
+};
+$('#tabbar').addEventListener('click', e => {
+  const b = e.target.closest('[data-nv]'); if (!b) return; const k = b.dataset.nv;
+  if (k === 'home') { if (($('#hub').dataset.tab || 'home') === 'home') $('.hub-scroll').scrollTo({ top:0, behavior:'smooth' }); else setHubTab('home'); }
+  if (k === 'games') setHubTab('games');
+  if (k === 'add') openShareMenu();
+  if (k === 'album') openAlbum();
+  if (k === 'me') openProfile(ME);
+});
+// Hikâye çubuğuna "Arşiv" halkası
+const _renderNotes0 = renderNotes;
+renderNotes = function(){ _renderNotes0(); const el = $('#notesBar'); if (el && ME && !$('.note-arch', el)) el.insertAdjacentHTML('beforeend', `<div class="note-arch" role="button" tabindex="0"><div class="note-bubble ph">.</div><div class="arch-ring">${ICO.archive}</div><div class="note-name">Arşiv</div></div>`); };
+document.addEventListener('click', e => { if (e.target.closest('.note-arch')) openArchive('story'); });
+
+/* ---- Uygulama temaları: tam ekran seçenekler (cihaza özel; sohbet temasından ayrı) ---- */
+Object.assign(APP_THEMES, {
+  kalplerfull:{ n:'Kalpler (tam)', a:'#ff6aa8', g:'linear-gradient(160deg,#f0468f,#c2185b,#7a0c3a)', full:{ dark:true, bg:'#8d0f42', s1:'rgba(255,255,255,.09)', s2:'rgba(255,255,255,.14)', s3:'rgba(255,255,255,.2)', line:'rgba(255,255,255,.14)', sheet:'#6e0a34', mut:'rgba(255,255,255,.72)', tx2:'#ffe3ef', img:THEMES.kalpler.bg } },
+  gecefull:{ n:'Gece Mavisi (tam)', a:'#7aa2ff', g:'linear-gradient(160deg,#1b2a5c,#0b1230)', full:{ dark:true, bg:'#111c42', s1:'rgba(255,255,255,.07)', s2:'rgba(255,255,255,.12)', s3:'rgba(255,255,255,.18)', line:'rgba(255,255,255,.12)', sheet:'#16224d', mut:'rgba(220,228,255,.7)', tx2:'#dfe6ff', img:THEMES.gecemavisi.bg } },
+  lavantafull:{ n:'Lavanta (tam)', a:'#ede4ff', g:'linear-gradient(160deg,#a78bfa,#5b3fb8)', full:{ dark:true, bg:'#5b3fb8', s1:'rgba(255,255,255,.1)', s2:'rgba(255,255,255,.15)', s3:'rgba(255,255,255,.22)', line:'rgba(255,255,255,.16)', sheet:'#4a2f9c', mut:'rgba(255,255,255,.75)', tx2:'#f1eaff', img:THEMES.lavantafull.bg } },
+  lilyumfull:{ n:'Lilyum Beyaz (tam)', a:'#7b4bc4', g:'linear-gradient(160deg,#fbf8f4,#e9d5ff)', full:{ dark:false, bg:'#fbf8f4', s1:'#ffffff', s2:'#f3edf7', s3:'#ebe2f2', line:'#eadff0', sheet:'#ffffff', mut:'#6e6577', tx2:'#3a3140', img:THEMES.lilyumbeyaz.bg } }
+});
+const FULL_VARS = ['--bg', '--s1', '--s2', '--s3', '--line', '--sheet', '--mut', '--tx2', '--tx'];
+const _applyAppearance0 = applyAppearance;
+applyAppearance = function(){
+  _applyAppearance0();
+  const root = document.documentElement, th = APP_THEMES[lsGet(ATHEME_KEY, 'insta')] || {};
+  FULL_VARS.concat('--app-img').forEach(k => root.style.removeProperty(k)); root.classList.remove('app-full');
+  if (!th.full) return;
+  const f = th.full; root.dataset.mode = f.dark ? 'dark' : 'light'; root.classList.add('app-full');
+  root.style.setProperty('--bg', f.bg); root.style.setProperty('--s1', f.s1); root.style.setProperty('--s2', f.s2); root.style.setProperty('--s3', f.s3);
+  root.style.setProperty('--line', f.line); root.style.setProperty('--sheet', f.sheet); root.style.setProperty('--mut', f.mut); root.style.setProperty('--tx2', f.tx2);
+  root.style.setProperty('--tx', f.dark ? '#fff' : '#1d1d22');
+  root.style.setProperty('--app-img', f.img);
+  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = f.bg;
+};
+applyAppearance();
+if (!$('#hub').dataset.tab) $('#hub').dataset.tab = 'home';
+renderTabbar(); renderNotes();
+
+/* ---- "+" menüsü: araçlar başlıklar altında gruplu (hiçbiri kaldırılmadı) ---- */
+(() => {
+  const d = $('#drawer'); if (!d || d.dataset.grouped) return; d.dataset.grouped = '1';
+  const G = [['Fotoğraf ve medya', ['camera', 'photo', 'gif', 'sticker', 'collage', 'vnote', 'music', 'loc']], ['Sürpriz ve gizli', ['once', 'blur', 'ghost', 'puzzle', 'think']], ['Araçlar', ['poll', 'schedule', 'vibrate']]];
+  const all = $$('[data-tool]', d), used = new Set();
+  const frag = document.createDocumentFragment();
+  G.forEach(([t, keys]) => { const h = document.createElement('div'); h.className = 'dgrp'; h.textContent = t; frag.appendChild(h); keys.forEach(k => { const b = all.find(x => x.dataset.tool === k); if (b) { frag.appendChild(b); used.add(b); } }); });
+  const rest = all.filter(b => !used.has(b)); if (rest.length) { const h = document.createElement('div'); h.className = 'dgrp'; h.textContent = 'Diğer'; frag.appendChild(h); rest.forEach(b => frag.appendChild(b)); }
+  d.appendChild(frag);
+})();
+
+/* ---- Bildirim senkronu: uygulama açılınca bu cihazdaki eski bildirimler kapanır ---- */
+function clearShownNotifs(){
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.ready.then(r => r.getNotifications ? r.getNotifications() : []).then(ns => ns.forEach(n => { if (n.tag !== 'call') n.close(); })).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ME) clearShownNotifs(); });
+setTimeout(() => { if (ME) clearShownNotifs(); }, 3000);
+
+/* ---- Sohbet bilgisi sayfası (profil balonuna dokununca; Instagram DM gibi) ---- */
+const URL_RE = /https?:\/\/[^\s<>"']+/i;
+function openChatInfo(){
+  openPage('', (body, onClean) => {
+    body.classList.add('ci-page');
+    let tab = 'media';
+    const muted = () => (pushPrefs(ME).muteUntil || 0) > now();
+    const draw = () => {
+      const ring = activeStories(PARTNER).length ? (storyUnseen(PARTNER) ? '' : 'seen') : 'plain';
+      const media = [], links = [], voices = [];
+      for (let i = MSGS.length - 1; i >= 0; i--) { const m = MSGS[i]; if (!m || m.deleted || m.type === 'once') continue;
+        const iu = m.img || m.imageUrl, vu = m.videoUrl || (m.mediaType === 'video' ? m.img : null);
+        if (vu && m.type !== 'vnote') media.push({ k:m.key, u:vu, v:true }); else if (iu && !/\.gif($|\?)/i.test(iu)) media.push({ k:m.key, u:iu, v:false });
+        else if (m.audio || m.audioUrl) voices.push(m);
+        if (m.text && URL_RE.test(m.text)) links.push(m); }
+      const grid = tab === 'media' ? (media.length ? `<div class="pf-grid ci-grid">${media.slice(0, 300).map(x => `<button data-mu="${esc(x.u)}" data-v="${x.v ? 1 : ''}"><img loading="lazy" src="${esc(x.v ? cldPoster(x.u, 300) : cldThumb(x.u, 300))}" alt="">${x.v ? '<i class="ci-play">▶</i>' : ''}</button>`).join('')}</div>` : '<p class="mut center pf-empty">Henüz fotoğraf ya da video yok</p>')
+        : tab === 'links' ? (links.length ? links.slice(0, 200).map(m => { const u = safeLink((m.text.match(URL_RE) || [])[0]); return u ? `<a class="ci-link" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><span class="ci-li">${ICO.link}</span><span><b>${esc(linkLabel(u))}</b><small class="mut">${esc(nameOf(m.sender))} · ${fmtDate(new Date(m.ts))}</small></span></a>` : ''; }).join('') : '<p class="mut center pf-empty">Paylaşılan bağlantı yok</p>')
+        : (voices.length ? voices.slice(0, 200).map(m => `<button class="ci-link" data-jump="${esc(m.key)}"><span class="ci-li">🎤</span><span><b>Sesli mesaj · ${esc(nameOf(m.sender))}</b><small class="mut">${fmtDate(new Date(m.ts))} ${fmtTime(m.ts)}</small></span></button>`).join('') : '<p class="mut center pf-empty">Sesli mesaj yok</p>');
+      body.innerHTML = `<div class="ci-head"><div class="ring ${ring}" id="ciAv">${avatar(PARTNER, 'xl')}</div><b class="ci-name">${esc(nameOf(PARTNER))}</b><small class="mut">${esc(USERS[PARTNER].city)} · ${msgTotal().toLocaleString('tr-TR')} mesaj</small></div>
+        <div class="ci-acts">
+          <button data-ci="profile"><span>${'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'}</span>Profil</button>
+          <button data-ci="search"><span><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span>Ara</button>
+          <button data-ci="mute"><span>${muted() ? '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0M3 3l18 18"/></svg>' : '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg>'}</span>${muted() ? 'Sesi aç' : 'Sessize al'}</button>
+          <button data-ci="more"><span><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></span>Seçenekler</button>
+        </div>
+        <div class="ci-list">
+          <button data-ci="theme"><span class="ci-ic ci-theme" style="background:${esc((THEMES[chatThemeKey()] || THEMES.klasik).me)}"></span><span><b>Özelleştir</b><small>Tema ve arka plan · ${esc((THEMES[chatThemeKey()] || {}).n || '')}</small></span></button>
+          <button data-ci="song"><span class="ci-ic">♫</span><span><b>Şarkımız</b><small>${esc(((S.oursong || {}).title) || 'Seçilmedi')}</small></span></button>
+          <button data-ci="stars"><span class="ci-ic">☆</span><span><b>Yıldızlı mesajlar</b></span></button>
+          <button data-ci="pins"><span class="ci-ic">📌</span><span><b>Sabitlenen mesajlar</b></span></button>
+          <button data-ci="privacy"><span class="ci-ic">🔒</span><span><b>Gizlilik ve güvenlik</b><small>Uçtan uca şifreleme, uygulama kilidi</small></span></button>
+          <button data-ci="nick"><span class="ci-ic">Aa</span><span><b>Takma ad</b><small>${esc(myNick() || 'Kapalı')}</small></span></button>
+        </div>
+        <div class="pf-tabs ci-tabs"><button data-ct="media" class="${tab === 'media' ? 'on' : ''}" aria-label="Fotoğraf ve videolar">${ICO.album}</button><button data-ct="voice" class="${tab === 'voice' ? 'on' : ''}" aria-label="Sesli mesajlar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button data-ct="links" class="${tab === 'links' ? 'on' : ''}" aria-label="Bağlantılar">${ICO.link.replace(/15/g, '22')}</button></div>
+        ${grid}`;
+    };
+    body.onclick = e => {
+      const t = e.target;
+      if (t.closest('#ciAv')) { if (activeStories(PARTNER).length) openStoryViewer(PARTNER); else openProfile(PARTNER); return; }
+      const ct = t.closest('[data-ct]'); if (ct) { tab = ct.dataset.ct; draw(); return; }
+      const mu = t.closest('[data-mu]'); if (mu) { if (mu.dataset.v) openVideo(mu.dataset.mu); else showImg(mu.dataset.mu); return; }
+      const jp = t.closest('[data-jump]'); if (jp) { openChat(); setTimeout(() => { jumpToMsg(jp.dataset.jump); }, 300); return; }
+      const c = t.closest('[data-ci]'); if (!c) return;
+      ({ profile:() => openProfile(PARTNER), search:() => { openChat(); setTimeout(openSearch, 150); }, more:() => { openChat(); setTimeout(openChatMenu, 150); },
+         mute:() => { if (muted()) { R(`pushPrefs/${ME}/muteUntil`).remove(); toast('🔔 Bildirimler açık'); setTimeout(draw, 300); return; }
+           openSheet(`<h3>Sessize al</h3><p class="mut small">${esc(nameOf(PARTNER))}'dan gelen mesaj bildirimleri gelmez. Aramalar ve "Sana ihtiyacım var" bildirimi yine gelir.</p>${[[1, '1 saat'], [8, '8 saat'], [24, '1 gün'], [168, '1 hafta']].map(([h, l]) => `<button class="sheet-item" data-h="${h}">${l}</button>`).join('')}`, b => { b.onclick = e2 => { const x = e2.target.closest('[data-h]'); if (!x) return; R(`pushPrefs/${ME}/muteUntil`).set(now() + (+x.dataset.h) * 3600e3); closeSheet(); toast('🔕 Sessize alındı'); setTimeout(draw, 300); }; }); },
+         theme:() => openThemeSheet(), song:() => openOurSongSheet(), stars:() => openStarredSheet(), pins:() => openPinsSheet(), nick:() => openNickSheet(),
+         privacy:() => openSheet('<h3>Gizlilik ve güvenlik</h3><button class="sheet-item" data-pv="e2e">🔐 Uçtan uca şifreleme</button><button class="sheet-item" data-pv="lock">🔒 Uygulama kilidi</button><button class="sheet-item" data-pv="pin">🔑 Gizli alan (PIN)</button>', b => { b.onclick = e2 => { const x = e2.target.closest('[data-pv]'); if (!x) return; if (x.dataset.pv === 'e2e') openE2ESheet(); if (x.dataset.pv === 'lock') openLockSheet(); if (x.dataset.pv === 'pin') { closeSheet(); openPrivateMenu(); } }; })
+      })[c.dataset.ci]();
+    };
+    const pr = R('pushPrefs/' + ME), cb = pr.on('value', () => draw()); onClean(() => pr.off('value', cb));
+    draw();
+  }, { back:openChat, cls:'ci-body' });
+}
+
+/* ---- Sohbet başlığı mesajların üstünde yüzen balon (çizgi yok) ---- */
+(() => {
+  const ch = $('#chat'), top = $('#chat .chat-top'); if (!ch || !top) return;
+  const bars = document.createElement('div'); bars.className = 'ct-bars';
+  $$('#chat > .pin-bar').forEach(x => bars.appendChild(x)); top.after(bars);
+  const fit = () => ch.style.setProperty('--cth', top.offsetHeight + 'px');
+  ch.addEventListener('scroll', () => { if (ch.scrollTop) ch.scrollTop = 0; });
+  const ap = $('#app'); if (ap) ap.addEventListener('scroll', () => { if (ap.scrollTop) ap.scrollTop = 0; });
+  try { new ResizeObserver(fit).observe(top); } catch(e) { window.addEventListener('resize', fit); }
+  fit();
+})();
+
+/* ---- Bağlantı önizlemesi (Instagram gibi, mesajın üstünde kart) ---- */
+const LP = { mem:new Map(), busy:new Set() };
+try { const o = JSON.parse(localStorage.getItem('dh_lp') || '{}'); Object.entries(o).forEach(([k, v]) => LP.mem.set(k, v)); } catch(e) {}
+function lpSave(){ try { const e = [...LP.mem.entries()].slice(-150); localStorage.setItem('dh_lp', JSON.stringify(Object.fromEntries(e))); } catch(e) {} }
+function lpCard(el, d){
+  if (!d || (!d.title && !d.image)) { el.classList.add('lp-none'); return; }
+  const host = (() => { try { return new URL(el.dataset.lp).hostname.replace(/^www\./, ''); } catch(e) { return ''; } })();
+  el.innerHTML = `${d.image ? `<img src="${esc(d.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<span class="lp-t"><small>${esc(d.site || host)}</small><b>${esc(d.title || host)}</b>${d.desc ? `<em>${esc(d.desc)}</em>` : ''}</span>`;
+  el.classList.add('lp-ok'); const im = el.querySelector('img'); if (im) im.addEventListener('error', () => im.remove());
+}
+async function lpFill(el){
+  const u = el.dataset.lp; if (!u || el.dataset.done) return; el.dataset.done = '1';
+  if (LP.mem.has(u)) { lpCard(el, LP.mem.get(u)); return; }
+  if (LP.busy.has(u)) { setTimeout(() => { el.dataset.done = ''; lpFill(el); }, 1500); return; }
+  LP.busy.add(u);
+  try { const j = await workerCall('/og', { url:u }); const d = j && j.ok ? { title:j.title || '', image:j.image || '', site:j.site || '', desc:j.desc || '' } : {}; LP.mem.set(u, d); lpSave(); $$(`.lp[data-lp="${CSS.escape(u)}"]`).forEach(x => lpCard(x, d)); }
+  catch(e) { el.classList.add('lp-none'); }
+  finally { LP.busy.delete(u); }
+}
+(() => { const ml = $('#msgList'); if (!ml) return; const scan = () => $$('.lp:not([data-done])', ml).forEach(lpFill); try { new MutationObserver(scan).observe(ml, { childList:true, subtree:true }); } catch(e) {} scan(); })();
