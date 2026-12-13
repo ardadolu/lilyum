@@ -1,7 +1,7 @@
 'use strict';
 /* Test sürümü: /test/ klasöründen açılınca ayrı oda + ayrı yerel depolama kullanır, gerçek verilere dokunmaz */
 const TEST = /\/test\//.test(location.pathname);
-const APP_VERSION = '3.0.0-t1';
+const APP_VERSION = '3.1.0-t2';
 if (TEST) {
   const P = 'T:', sp = Storage.prototype, g = sp.getItem, st = sp.setItem, rm = sp.removeItem;
   sp.getItem = function(k){ return g.call(this, P + k); };
@@ -7652,8 +7652,11 @@ const CONTENT_SETS = {
   coupon:{ t:'Kupon fikirleri', d:'"💆 1 saatlik masaj" şeklinde: başta bir emoji', arr:COUPON_T, emoji:true }
 };
 Object.values(CONTENT_SETS).forEach(c => { c.base = c.arr.slice(); });
+// Modüller kendi soru/fikir listelerini buraya kaydeder; İçerikleri düzenle ekranında görünür
+const LAZY_SETS = { bilgi:'d-bilgi', cift:'d-cift', muzik:'m-muzik', bulmaca:'d-bulmaca' };
+function registerContent(k, o){ if (CONTENT_SETS[k]) return CONTENT_SETS[k].arr; CONTENT_SETS[k] = Object.assign({ base:o.arr.slice() }, o); applyContent(); return o.arr; }
 const cKey = x => Array.isArray(x) ? x.join(' | ') : String(x);
-const cParse = (c, t) => { t = String(t).trim(); if (c.pair) { const [a, b] = t.split('|').map(x => x.trim()); return a && b ? [a, b] : null; } if (c.emoji) { const m = t.match(/^(\p{Extended_Pictographic}[‍️\p{Extended_Pictographic}\p{Emoji_Modifier}]*)\s*(.+)$/u); return m ? [m[1], m[2]] : ['🎟️', t]; } return t || null; };
+const cParse = (c, t) => { t = String(t).trim(); if (c.quiz) { const p = t.split('|').map(x => x.trim()).filter(Boolean); return p.length >= 3 ? p : null; } if (c.pair) { const [a, b] = t.split('|').map(x => x.trim()); return a && b ? [a, b] : null; } if (c.emoji) { const m = t.match(/^(\p{Extended_Pictographic}[‍️\p{Extended_Pictographic}\p{Emoji_Modifier}]*)\s*(.+)$/u); return m ? [m[1], m[2]] : ['🎟️', t]; } return t || null; };
 function applyContent(){
   const all = S.content || {};
   Object.entries(CONTENT_SETS).forEach(([k, c]) => {
@@ -7667,6 +7670,8 @@ let CONTENT_ON = false;
 function watchContent(){ if (CONTENT_ON || !ME) return; CONTENT_ON = true; R('content').on('value', s => { S.content = s.val() || {}; applyContent(); }); }
 setInterval(watchContent, 2000);
 function openContentEditor(){
+  const pend = Object.values(LAZY_SETS).filter(m => !MODS[m]);
+  if (pend.length) { toast('Yükleniyor…', 1200); Promise.all(pend.map(m => loadMod(m).catch(() => {}))).then(openContentEditor); return; }
   openPage('✏️ İçerikleri düzenle', body => {
     body.innerHTML = `<p class="mut small" style="margin:0 2px 12px">Buradaki değişiklikler ikinizde de geçerli olur. Hazır içerikleri silmek yerine gizleyebilirsin; istediğin zaman geri açılır.</p>`
       + Object.entries(CONTENT_SETS).map(([k, c]) => { const o = (S.content || {})[k] || {}; const nA = Object.keys(o.add || {}).length, nH = Object.keys(o.hide || {}).length;
@@ -7800,9 +7805,24 @@ const NEW_ARCADE = [
 (() => {
   const gg = $('#gamesGrid'); if (!gg) return;
   const tile = ([k, e, t, s], pre) => `<button class="game-tile" data-mod="${pre}${k}"><span class="gi">${e}</span><b>${esc(t)}</b><small>${esc(s)}</small></button>`;
-  gg.insertAdjacentHTML('afterend', `<div class="section-title" id="secNew">Yeni Oyunlar</div><div class="games-grid" id="modGrid">${NEW_GAMES.map(x => tile(x, 'g-')).join('')}</div>
+  const NEW_TOGETHER = [['c-paket', '💞', 'Çift Aktiviteleri', '20 aktivite'], ['g-gunluk', '📅', 'Günlük Bulmacalar', '10 bulmaca'], ['g-bilgi', '🧠', 'Bilgi Yarışı', '10 kategori'],
+    ['c-dokun', '🫴', 'Birlikte Dokun', 'Aynı anda dokunun'], ['c-hediye', '🎁', 'Hediye Kutusu', 'Zamanı gelince açılır'], ['c-harita', '🗺️', 'Haritamız', 'Gittiğimiz yerler'], ['c-dizi', '📺', 'Dizi Takibi', '3-2-1 birlikte oynat'],
+    ['c-alis', '📈', 'Alışkanlıklar', 'Birlikte takip'], ['c-mektup', '✒️', 'El Yazısı Mektup', 'Mühürlü mektup'], ['c-ay', '🌕', 'Aynı Ay', 'İki şehirden ay'], ['c-ozledim', '🥺', 'Kim Daha Çok Özledi', 'Tek dokunuş'],
+    ['c-defter', '📓', 'Defterlerimiz', 'Not, sözlük, söz, şiir, hikâye'], ['c-hazine', '🗝️', 'Hazine Avı', 'Zincirli ipuçları'], ['c-bulusma', '🎟️', 'Buluşma', 'Program, bilet, geri sayım'],
+    ['g-sarkibil', '🎵', 'Şarkıyı Bil', 'Önizlemeden tahmin'], ['g-emojifilm', '🎬', 'Emojiyle Film', 'Emojilerden bul'], ['g-capraz', '✏️', 'Çapraz Bulmacamız', 'Kendi sorularınızla'], ['g-aynikelime', '🔁', 'Aynı Kelime', 'Aynı kelimede buluşun'],
+    ['c-neredeyim', '📍', 'Bil Bakalım Neredeyim', 'Fotoğraftan tahmin'], ['c-sehrimden', '🏙️', 'Şehrimden Bir Şey', 'Haftalık öneri'], ['c-yazitura', '🪙', 'Yazı-Tura & Zar', 'Ortak karar'], ['c-kombin', '👗', 'Kombin Oylaması', 'Hangisi?'],
+    ['c-sevgidili', '💗', 'Sevgi Dili Görevleri', 'Haftalık 3 görev'], ['c-yolculuk', '🚗', 'Yolculuk Takibi', 'Varışa ne kaldı?']];
+  const NEW_PHOTO = [['p-studyo', '🎨', 'Fotoğraf Stüdyosu', '20 filtre, çerçeve, yazı'], ['p-araclar:kolaj', '🧩', 'Kolaj', '10 düzen'], ['p-araclar:gif', '🎞️', 'GIF Yap', 'Fotoğraflardan'], ['p-araclar:bumerang', '🔁', 'Bumerang', 'İleri-geri video'],
+    ['p-araclar:kabin', '📸', 'Fotoğraf Kabini', '4 poz şerit'], ['p-anlik:anlik', '📲', 'Şu An Ne Yapıyorsun?', 'Anlık fotoğraf iste'], ['p-anlik:birsaniye', '🎥', '1 Saniye Her Gün', 'Yılın filmi'], ['p-anlik:aynipoz', '🤳', 'Aynı Poz Her Ay', 'Aylık karşılaştırma'],
+    ['p-anlik:anikart', '🖼️', 'Anı Kartı', 'Paylaşılabilir kart'], ['p-yildiz', '✨', 'Yıldız Haritası', 'O gecenin gökyüzü']];
+  const NEW_MUSIC = [['m-muzik:radyo', '📻', 'Bizim Radyomuz', 'Aynı anda aynı şarkı'], ['m-muzik:liste', '🎶', 'Ortak Çalma Listesi', 'Birlikte ekleyin'], ['m-muzik:karaoke', '🎤', 'Karaoke Odası', 'Söyle, kaydet'], ['m-muzik:ruh', '🌈', 'Ruh Hâline Göre', 'Şarkı önerisi'],
+    ['m-muzik:duello', '⚔️', 'Şarkı Düellosu', 'Hangisi?'], ['m-muzik:hatirlat', '💭', 'Bana Seni Hatırlatıyor', 'Şarkı kartları'], ['m-muzik:anilar', '📔', 'Şarkı Anı Defteri', 'Şarkı + anı'], ['m-muzik:seri', '🔥', 'Dinleme Serisi', 'Her gün bir şarkı'],
+    ['m-muzik:kesif', '🧭', 'Haftalık Keşif', 'Yeni sanatçı'], ['m-muzik:uyku', '😴', 'Uyku & Ders Listeleri', 'Sakin müzik'], ['m-muzik:ozet', '📊', 'Yıllık Müzik Özeti', 'Bizim yılımız'], ['m-muzik:sabah', '🌅', 'Sabah Sesi', 'Ona günaydın kaydı'], ['m-muzik:masal', '📖', 'Masal Saati', 'Uyku masalı oku']];
+  const tiles = l => l.map(([m, e, t, s2]) => `<button class="game-tile" data-mod="${m}"><span class="gi">${e}</span><b>${esc(t)}</b><small>${esc(s2)}</small></button>`).join('');
+  gg.insertAdjacentHTML('afterend', `<div class="section-title" id="secPho">Fotoğraf</div><div class="games-grid" id="phoGrid">${tiles(NEW_PHOTO)}</div><div class="section-title" id="secMus">Müzik</div><div class="games-grid" id="musGrid">${tiles(NEW_MUSIC)}</div>`);
+  gg.insertAdjacentHTML('afterend', `<div class="section-title" id="secTog2">Birlikte+</div><div class="games-grid" id="togGrid2">${NEW_TOGETHER.map(([m, e, t, s2]) => `<button class="game-tile" data-mod="${m}"><span class="gi">${e}</span><b>${esc(t)}</b><small>${esc(s2)}</small></button>`).join('')}</div><div class="section-title" id="secNew">Yeni Oyunlar</div><div class="games-grid" id="modGrid">${NEW_GAMES.map(x => tile(x, 'g-')).join('')}</div>
     <div class="section-title" id="secArc">Arcade</div><div class="games-grid" id="arcGrid">${NEW_ARCADE.map(x => tile(x, 'a-')).join('')}</div>`);
-  document.addEventListener('click', e => { const t = e.target.closest('[data-mod]'); if (t) runMod(t.dataset.mod); });
+  document.addEventListener('click', e => { const t = e.target.closest('[data-mod]'); if (!t) return; const [m, f] = t.dataset.mod.split(':'); runMod(m, f || 'open'); });
 })();
 
 /* ---- Lilyumumuz: alt çubuktan açılan besleme sayfası (ana sayfadaki kart da yerinde) ---- */
