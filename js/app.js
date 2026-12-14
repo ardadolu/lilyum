@@ -1,7 +1,7 @@
 'use strict';
 /* Test sürümü: /test/ klasöründen açılınca ayrı oda + ayrı yerel depolama kullanır, gerçek verilere dokunmaz */
 const TEST = /\/test\//.test(location.pathname);
-const APP_VERSION = '3.5.0';
+const APP_VERSION = '3.6.0';
 if (TEST) {
   const P = 'T:', sp = Storage.prototype, g = sp.getItem, st = sp.setItem, rm = sp.removeItem;
   sp.getItem = function(k){ return g.call(this, P + k); };
@@ -4542,7 +4542,7 @@ function streakInfo(){
   const days = { arda:new Set(), yagmur:new Set() };
   MSGS.forEach(m => { if (days[m.sender] && m.type !== 'system') days[m.sender].add(ymd(new Date(m.ts))); });
   const bdc = bothDaysCache();
-  const both = d => bdc.has(d) || (days.arda.has(d) && days.yagmur.has(d));
+  const both = d => bdc.has(d) || (window.FREEZE_DAYS && FREEZE_DAYS.has(d)) || (days.arda.has(d) && days.yagmur.has(d));
   const d = today0(); let risk = false;
   if (!both(ymd(d))) { risk = true; d.setDate(d.getDate() - 1); }
   let n = 0; while (both(ymd(d))) { n++; d.setDate(d.getDate() - 1); }
@@ -5325,7 +5325,7 @@ function openTimeline(){
     if (Date.now() - st > 700 || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * .6) return;
     if (SV) { if (dx < 0) { const n = $('[data-sv="next"]'); if (n) n.click(); } else { const p = $('[data-sv="prev"]'); if (p) p.click(); } return; }
     const v = ($('.view.active') || {}).id;
-    if (v === 'hub' && dx < 0) { slideTo('left'); openChat(); }
+    if (v === 'hub' && dx < 0 && ($('#hub').dataset.tab || 'home') === 'home') { slideTo('left'); openChat(); }
     else if (v === 'chat' && dx > 0) { slideTo('right'); goHub(); }
     else if (v === 'page' && dx > 0 && currentBack) { slideTo('right'); currentBack(); }
   }, { passive:true });
@@ -7771,6 +7771,13 @@ const MODS = {};
 const LILY = window.LILY = { register(n, o){ MODS[n] = o; } };
 function loadMod(n){
   if (MODS[n]) return Promise.resolve(MODS[n]);
+  // Modüller ön eklerine göre paketlenmiş durumda (js/paket/a.js, c.js …); paket yüklenemezse tek tek dosyaya düşer
+  const pre = String(n).split('-')[0];
+  if (!loadMod.P) loadMod.P = {};
+  if (!loadMod.P[pre]) loadMod.P[pre] = new Promise(r => { const s = document.createElement('script'); s.src = `js/paket/${pre}.js?v=${encodeURIComponent(APP_VERSION)}`; s.onload = () => r(true); s.onerror = () => { loadMod.P[pre] = null; r(false); }; document.head.appendChild(s); });
+  return loadMod.P[pre].then(ok => { if (MODS[n]) return MODS[n]; return loadModFile(n); });
+}
+function loadModFile(n){
   return new Promise((res, rej) => { const s = document.createElement('script'); s.src = `js/mod/${n}.js?v=${encodeURIComponent(APP_VERSION)}`; s.onload = () => MODS[n] ? res(MODS[n]) : rej(new Error('modül bulunamadı')); s.onerror = () => rej(new Error('yüklenemedi (internet?)')); document.head.appendChild(s); });
 }
 function runMod(n, fn = 'open', ...a){ toast('Yükleniyor…', 900); return loadMod(n).then(m => m[fn](...a)).catch(e => toast('Açılamadı: ' + e.message, 3500)); }
@@ -8331,3 +8338,34 @@ const _listenShared35 = listenShared;
 listenShared = function(){ _listenShared35();
   R('rmoji').limitToLast(300).on('value', s => { Object.keys(RMOJI).forEach(k => delete RMOJI[k]); Object.assign(RMOJI, s.val() || {}); applyRmoji(); });
   R('kare').on('value', s => renderKare(s.val())); };
+// ---- 3.6: kalan öneriler ----
+(() => {
+  const add = (cat, items) => { const c = PLAY_CATS.find(x => x[0] === cat); if (c) c[3].push(...items); };
+  add('canli', [['mod', 'y-ek:sumo', '🥋', 'Sumo'], ['mod', 'y-ek:labirent', '🌀', 'Labirent Yarışı'], ['mod', 'y-ek:yagmur', '🌧️', 'Kelime Yağmuru'], ['mod', 'y-ek:kimcizdi', '🖍️', 'Kim Çizdi?'], ['mod', 'y-ek:pazarlik', '🤝', 'Pazarlık Oyunu']]);
+  add('tanis', [['mod', 'y-ek:taklit', '🎭', 'Ses Taklidi'], ['mod', 'y-ek:nezaman', '📅', 'Bu Fotoğraf Ne Zaman?'], ['mod', 'y-ek:karaoke', '🎤', 'Karaoke Puanlama']]);
+  add('bulmaca', [['mod', 'y-ek:yapboz', '🧩', 'Fotoğraf Yapbozu']]);
+  const T = (m, e, t, s2) => `<button class="game-tile" data-mod="${m}"><span class="gi">${e}</span><b>${esc(t)}</b><small>${esc(s2)}</small></button>`;
+  const put = (gid, L) => { const g = document.getElementById(gid); if (g) g.insertAdjacentHTML('beforeend', L.map(x => T(...x)).join('')); };
+  put('gCanli', [['y-ek:not', '📝', 'Ortak Not', 'Aynı anda yazın'], ['y-ek:kolaj', '🖼️', 'Canlı Kolaj', 'Birlikte doldurun'], ['y-ek:gunbatimi', '🌇', 'Gün Batımı Randevusu', 'İki gökyüzü']]);
+  put('gRitual', [['y-ek:ada', '🏝️', 'Ortak Ada', 'Topla & kur'], ['y-ek:seri', '🧊', 'Seri Dondurucu', 'Ayda 2 hak']]);
+  put('gKarar', [['y-ek:hediye', '🎁', 'Hediye Fikri Makinesi', 'Ona özel fikirler']]);
+})();
+const _listenShared36 = listenShared;
+listenShared = function(){ _listenShared36(); R('streakFreeze').on('value', s => { window.FREEZE_DAYS = new Set(Object.keys(s.val() || {})); try { STREAK_CACHE = {}; renderChatHeader(); renderChatRow(); } catch(e) {} }); };
+
+// ---- 3.6: Oyunlar kategorileri düzeni (yeni oyunlar doğru gruplarda) ----
+(() => { const cat = id => PLAY_CATS.find(c => c[0] === id); const move = (key, to) => { let it = null; PLAY_CATS.forEach(c => { const i = c[3].findIndex(x => x[1] === key); if (i >= 0) it = c[3].splice(i, 1)[0]; }); if (it && to) cat(to)[3].push(it); };
+  move('y-ek:pazarlik', 'strateji'); move('y-oyun:sayi', 'strateji'); move('y-oyun:sifre', 'strateji');
+  move('y-oyun:hafiza', 'kart'); move('y-oyun:kafa', 'kelime'); move('y-ek:kimcizdi', 'tanis'); move('y-oyun:turnuva', null);
+  const t = cat('tanis'); if (t) t[2] = 'Tanışalım & Eğlence';
+  const b = document.getElementById('plBoard'); if (b) b.insertAdjacentHTML('beforebegin', '<button class="mini-btn" data-mod="y-oyun:turnuva">🏆 Turnuva</button> ');
+})();
+// ---- 3.6: Birlikte sekmesi de kategorili (üstte seçimler, tek bölüm görünür; arama hepsinde arar) ----
+(() => { const B = [['secTogether', 'togetherGrid', '💞 Birlikte'], ['secTog2', 'togGrid2', '✨ Birlikte+'], ['secCanli', 'gCanli', '⚡ Canlı'], ['secRitual', 'gRitual', '🗓️ Ritüeller'], ['secKarar', 'gKarar', '🎡 Kararlar & Listeler'], ['secTrend', 'gTrend', '🔥 Akımlar'], ['secLife', 'lifeGrid', '🏡 Hayatımız'], ['secPho', 'phoGrid', '📸 Fotoğraf'], ['secMus', 'musGrid', '🎵 Müzik']];
+  const gs = $('#gSearch'); if (!gs) return; let cur = lsGet('dh_bcat', 'secTogether') || 'secTogether';
+  gs.insertAdjacentHTML('afterend', '<div class="pl-cats" id="bCats"></div>'); const bc = $('#bCats'); bc.classList.add('g-sec');
+  const apply = () => { const q = ($('#gSearch input') || {}).value; bc.innerHTML = B.filter(([s]) => document.getElementById(s)).map(([s, , t]) => `<button class="chip ${s === cur && !q ? 'on' : ''}" data-bc="${s}">${t}</button>`).join('');
+    B.forEach(([s, g]) => { const on = !!q || s === cur; [s, g].forEach(i => { const el = document.getElementById(i); if (el) el.classList.toggle('bc-hid', !on); }); const t = document.getElementById(s); if (t) t.classList.toggle('bc-title', !q); }); };
+  bc.onclick = e => { const c = e.target.closest('[data-bc]'); if (!c) return; cur = c.dataset.bc; lsSet('dh_bcat', cur); apply(); const sc = $('.hub-scroll'); if (sc) sc.scrollTop = 0; };
+  $('#gSearch input').addEventListener('input', apply); setTimeout(apply, 0); setTimeout(apply, 2500);
+})();
