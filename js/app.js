@@ -1,7 +1,7 @@
 'use strict';
 /* Test sürümü: /test/ klasöründen açılınca ayrı oda + ayrı yerel depolama kullanır, gerçek verilere dokunmaz */
 const TEST = /\/test\//.test(location.pathname);
-const APP_VERSION = '3.4.0';
+const APP_VERSION = '3.5.0';
 if (TEST) {
   const P = 'T:', sp = Storage.prototype, g = sp.getItem, st = sp.setItem, rm = sp.removeItem;
   sp.getItem = function(k){ return g.call(this, P + k); };
@@ -8283,3 +8283,51 @@ openPrivateMenu = function(){ _openPrivateMenu33(); if (!PRIVATE_OPEN) return;
   loadMod('s-ikimiz').then(M => { const g = $('#pageBody .p-grid'); if (!g || g.dataset.more) return; g.dataset.more = '1';
     g.insertAdjacentHTML('beforebegin', '<div class="section-title">🔥 Yeni: Cilveli Oyunlar</div><div class="p-grid" id="pGrid3">' + M.ITEMS.map(([k, e, t, s2]) => `<button class="p-tile" data-p3="${k}"><span class="gi">${e}</span><b>${esc(t)}</b><small>${esc(s2)}</small></button>`).join('') + '</div><div class="section-title">Klasikler</div>');
     $('#pGrid3').onclick = e => { const t = e.target.closest('[data-p3]'); if (t) M.run(t.dataset.p3); }; }).catch(() => {}); };
+
+// =========================================================
+//  3.5 — Büyük özellik paketi: Birlikte sekmesine yeni bölümler, Oyunlar'a yeni oyunlar, Sadece İkimiz'e yeni oyunlar
+// =========================================================
+(() => {
+  const sc = $('.hub-scroll'), anchor = $('#secLife'); if (!sc || !anchor) return;
+  const T = (m, e, t, s2) => `<button class="game-tile" data-mod="${m}"><span class="gi">${e}</span><b>${esc(t)}</b><small>${esc(s2)}</small></button>`;
+  const SEC = [
+    ['secCanli', 'gCanli', 'Canlı Birlikte', [['y-canli:izle', '📺', 'Birlikte İzle', 'YouTube · canlı yorum'], ['y-canli:tahta', '🎨', 'Ortak Çizim Tahtası', 'Aynı anda çizin'], ['y-canli:nefes', '🫁', 'Birlikte Nefes', 'Aynı ritim'], ['y-canli:sesler', '🌧️', 'Uyku Sesleri', 'İkinizde aynı anda'], ['y-canli:mum', '🕯️', 'Ortak Mum', 'Birlikte üfleyin'], ['y-canli:elele', '🤲', 'Ele Ele', 'Kalp atışı'], ['y-canli:dilek', '🌠', 'Kayan Yıldız', 'Aynı anda dilek'], ['y-canli:yuruyus', '🚶', 'Uzaktan Yürüyüş', 'Canlı mesafe'], ['y-canli:spor', '🏋️', 'Birlikte Spor', 'Ortak zamanlayıcı'], ['y-canli:yemek', '🍳', 'Uzaktan Yemek', 'Adım adım'], ['y-canli:baris', '🕊️', 'Barış Butonu', 'İkiniz de basın']]],
+    ['secRitual', 'gRitual', 'Ritüeller & Etkinlikler', [['y-motor:iyigeceler', '🌙', 'Sesli İyi Geceler', 'Seri 🔥'], ['y-motor:meydan30', '🗓️', '30 Gün Meydan Okuma', 'Her gün bir görev'], ['y-motor:renk', '🎨', 'Günün Rengi', 'Ruh hâli takvimi'], ['y-motor:sesgunluk', '🎙️', 'Ses Günlüğü', '30 sn'], ['y-motor:minnet', '🫙', 'Minnet Kavanozu', 'Haftalık'], ['y-motor:sabahaksam', '🌤️', 'Niyet & Sonuç', 'Sabah–akşam'], ['y-motor:kelimegun', '📝', 'Bir Kelime Bir Gün', 'Ortak şiir'], ['y-motor:mektuparkadas', '✉️', 'Mektup Arkadaşlığı', 'İkiniz yazınca açılır'], ['y-motor:ruya', '💤', 'Rüya Defteri', 'Eşleşen rüyalar'], ['y-motor:mevsim', '🍂', 'Mevsim Kapsülü', 'Mevsim sonunda açılır'], ['y-motor:gelecekbiz', '⏳', 'Gelecek Bize', '1 yıl sonra'], ['y-motor:kavusma', '🎁', 'Kavuşma Paketi', '7 günlük sürpriz'], ['y-motor:sarki', '🎼', 'Ortak Şarkı', 'Dize dize'], ['y-motor:emojihikaye', '📖', 'Emoji Hikâyesi', 'Sırayla emoji'], ['y-motor:ders', '🧑‍🏫', 'Birbirine Ders Ver', 'Öğret & sına'], ['y-motor:fotoduello', '📸', 'Fotoğraf Düellosu', 'Tema çek'], ['y-motor:addyours', '🔗', 'Senin Sıran Zinciri', 'Fotoğraf zinciri'], ['y-motor:hinge', '🪪', 'Profil Kartları', 'Kalp bırak']]],
+    ['secKarar', 'gKarar', 'Kararlar & Listeler', [['y-motor:aksam', '🎡', 'Akşam Ne Yapalım?', 'Çark'], ['y-motor:randevukart', '🃏', 'Randevu Kartları', 'Gecenin teması'], ['y-motor:aylik', '📅', 'Aylık Randevu Çekilişi', 'Bu ay ne?'], ['y-motor:hakem', '⚖️', 'Kim Haklı?', 'Hakem çarkı'], ['y-motor:filmtinder', '🎬', 'Film Eşleştir', 'İkiniz de evet'], ['y-motor:yemektinder', '🍽️', 'Yemek Eşleştir', 'Bugün ne yesek'], ['y-motor:isim', '🐣', 'İsim Bulma', 'Evcil hayvan / bebek'], ['y-motor:gelecek', '🏡', 'İkimiz de Evet', 'Gelecek planları'], ['y-motor:haftasonu', '🗓️', 'Hafta Sonu Planı', 'Öner & oyla'], ['y-motor:filmgunluk', '🎞️', 'Film Günlüğümüz', 'Puan & yorum'], ['y-motor:okuma', '📚', 'Okuma Rafımız', 'Kitaplar'], ['y-motor:listeler', '📋', 'Ortak Listeler', 'Yapılacaklar'], ['y-motor:hedef', '🎯', 'Hedefler & Kumbara', 'Birlikte biriktir'], ['y-motor:pano', '📌', 'Hayal Panosu', 'Pinterest gibi'], ['y-motor:ngl', '🕵️', 'Gizli Soru Kutusu', 'Pazar açılır'], ['y-motor:barometre', '🌡️', 'Tahmin Barometresi', 'Kim yakın?']]],
+    ['secTrend', 'gTrend', 'Akımlar', [['y-trend:dispo', '📷', 'Banyo Edilen Foto', 'Yarın 09:00'], ['y-trend:kare', '🟦', 'Canlı Kare', 'Ana sayfada'], ['y-trend:dokum', '🗂️', 'Haftanın Dökümü', 'Photo dump'], ['y-trend:yil', '🎁', 'Bizim Yılımız', 'Wrapped'], ['y-trend:slayt', '🎬', 'Fotoğraf Slaytı', 'Müzikli'], ['y-trend:durum', '📍', 'Durumum', 'Yola çıktım / vardım'], ['y-trend:dongu', '🌸', 'Döngü Takvimi', 'Yağmur\'a özel']]]];
+  let html = ''; SEC.forEach(([sid, gid, t, L]) => { html += `<div class="section-title" id="${sid}">${t}</div><div class="games-grid" id="${gid}">${L.map(x => T(...x)).join('')}</div>`; });
+  anchor.insertAdjacentHTML('beforebegin', html);
+  const ids = SEC.flatMap(([s, g]) => [s, g]); const mark = () => ids.forEach(i => { const el = document.getElementById(i); if (el) el.classList.add('g-sec'); }); mark(); setTimeout(mark, 0);
+  // katlanabilir başlıklar için kayıt
+  setTimeout(() => { SEC.forEach(([s, g]) => { const t = document.getElementById(s), gr = document.getElementById(g); if (t && gr) { t.classList.add('coll-t'); t.onclick = () => { if ($('#hub').dataset.tab !== 'games') return; gr.classList.toggle('coll-hid'); t.classList.toggle('closed'); }; } }); }, 50);
+  // Oyunlar sekmesine yeni oyunlar
+  const add = (cat, items) => { const c = PLAY_CATS.find(x => x[0] === cat); if (c) c[3].push(...items); };
+  add('tanis', [['mod', 'y-motor:uyum', '💯', 'Uyum Testi'], ['mod', 'y-motor:yalan', '🤥', 'İki Doğru Bir Yalan'], ['mod', 'y-motor:sirala', '🔢', 'Sıralama Oyunu'], ['mod', 'y-oyun:dedektif', '🕵️', 'Dedektif Mesajı']]);
+  add('canli', [['mod', 'y-oyun:penalti', '⚽', 'Penaltı Atışı'], ['mod', 'y-oyun:hafiza', '🃏', 'Hafıza Düellosu'], ['mod', 'y-oyun:kafa', '🤳', 'Kafa Kafaya Bil'], ['mod', 'y-oyun:turnuva', '🏆', 'Haftalık Turnuva']]);
+  add('bulmaca', [['mod', 'y-oyun:kelime', '🟩', 'Günün Kelimesi'], ['mod', 'y-oyun:sifre', '🗝️', 'Hazine Şifresi'], ['mod', 'y-oyun:sayi', '🔢', 'Sayı Düellosu']]);
+  add('kelime', [['mod', 'y-oyun:zincir', '⛓️', 'Süreli Kelime Zinciri'], ['mod', 'y-oyun:milyoner', '💰', 'Çift Milyoner']]);
+})();
+// Haftalık turnuva: her galibiyet bu haftanın tablosuna da yazılır
+const _addWin35 = addWin;
+addWin = function(game, u){ _addWin35(game, u); try { if (game && USERS[u]) R(`y3/turnuva/${weekKey(new Date(now()))}/${u}/${game}`).transaction(c => (+c || 0) + 1).catch(() => {}); } catch(e) {} };
+// Sadece İkimiz: ikinci yeni paket
+const _openPrivateMenu35 = openPrivateMenu;
+openPrivateMenu = function(){ _openPrivateMenu35(); if (!PRIVATE_OPEN) return;
+  loadMod('y-ozel').then(M => { setTimeout(() => { const g = $('#pGrid3'); if (!g || $('#pGrid4')) return; g.insertAdjacentHTML('afterend', '<div class="section-title">💘 Daha Fazla</div><div class="p-grid" id="pGrid4">' + M.ITEMS.map(([k, e, t, s2]) => `<button class="p-tile" data-p4="${k}"><span class="gi">${e}</span><b>${esc(t)}</b><small>${esc(s2)}</small></button>`).join('') + '</div>');
+    $('#pGrid4').onclick = e => { const t = e.target.closest('[data-p4]'); if (t) M.run(t.dataset.p4); }; }, 300); }).catch(() => {}); };
+// RealMoji: mesaj menüsünde + mesajların altında küçük yüzler
+const RMOJI = {};
+const _openMsgActions35 = openMsgActions;
+openMsgActions = function(key){ _openMsgActions35(key); const sh = $('#sheet'); if (!sh || sh.querySelector('[data-a35]')) return; const anchor = sh.querySelector('[data-a3="hide"]') || sh.querySelector('[data-a="del"]'); if (!anchor) return;
+  anchor.insertAdjacentHTML('beforebegin', '<button class="sheet-item" data-a35="rm">😊 RealMoji ile tepki ver <small>yüz ifadeni çek</small></button>');
+  sh.querySelector('[data-a35]').onclick = ev => { ev.stopPropagation(); closeSheet(); loadMod('y-trend').then(M => M.realmoji(key)); }; };
+function applyRmoji(){ Object.entries(RMOJI).forEach(([k, v]) => { const row = document.querySelector(`#msgList [data-key="${CSS.escape(k)}"]`); if (!row) return; let b = row.querySelector('.rmj'); const html = Object.entries(v).map(([u, x]) => `<img src="${esc(x.u)}" title="${esc(nameOf(u))}" alt="">`).join('');
+  if (!b) { b = document.createElement('div'); b.className = 'rmj'; row.appendChild(b); } if (b.innerHTML !== html) b.innerHTML = html; }); }
+new MutationObserver(() => applyRmoji()).observe(document.getElementById('msgList') || document.body, { childList:true });
+// Canlı Kare: ana sayfanın üstünde (son 24 saat, ondan gelen)
+function renderKare(k){ let el = $('#kareCard'); const nb = $('#notesBar'); if (!el && nb) { nb.insertAdjacentHTML('afterend', '<div class="lk-home" id="kareCard" hidden></div>'); el = $('#kareCard'); el.onclick = () => runMod('y-trend', 'kare'); } if (!el) return;
+  const x = k && k.cur; if (!x || x.by === ME || now() - x.ts > 864e5) { el.hidden = true; return; } el.hidden = false; el.innerHTML = `<img src="${esc(cldThumb(x.u, 700))}" alt=""><span>🟦 ${esc(nameOf(x.by))} · ${fmtTime(x.ts)}</span>`; }
+const _listenShared35 = listenShared;
+listenShared = function(){ _listenShared35();
+  R('rmoji').limitToLast(300).on('value', s => { Object.keys(RMOJI).forEach(k => delete RMOJI[k]); Object.assign(RMOJI, s.val() || {}); applyRmoji(); });
+  R('kare').on('value', s => renderKare(s.val())); };
