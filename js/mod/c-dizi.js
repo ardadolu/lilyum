@@ -37,7 +37,7 @@
       const ref = R('diziSync'); let d = {}, tm = null;
       const draw = () => { const go = d.go || 0, left = go - snow(), st = d.state || 'idle';
         body.innerHTML = `<div class="sync-big">${left > 0 ? `<b>${Math.ceil(left / 1000)}</b><span>hazır ol…</span>` : st === 'play' ? '<b>▶</b><span>Oynatın!</span>' : st === 'pause' ? '<b>⏸</b><span>Durduruldu</span>' : '<b>⏯️</b><span>Hazır</span>'}</div>
-          <p class="center small">${d.by ? esc(nameOf(d.by)) + ' ' + (st === 'pause' ? 'durdurdu' : 'başlattı') : ''}${d.min ? ` · ${esc(nameOf(d.minBy))}: ${d.min}. dakikadayım` : ''}</p>
+          <p class="center small">${d.by ? esc(nameOf(d.by)) + ' ' + (st === 'pause' ? 'durdurdu' : 'başlattı') : ''}${d.min ? ` · ${esc(nameOf(d.minBy))}: ${+d.min || 0}. dakikadayım` : ''}</p>
           <div class="row2"><button class="btn pink" id="syGo">3-2-1 Oynat</button><button class="btn sec" id="syP">⏸ Duraklat</button></div>
           <div class="row2" style="margin-top:8px"><input id="syM" type="number" inputmode="numeric" placeholder="Şu dakikadayım"><button class="btn sec" id="syMok">Gönder</button></div>
           <p class="mut small center" style="margin-top:8px">Netflix, YouTube ya da başka bir uygulamada aynı bölümü açın, sayaç bitince ikiniz de oynata basın.</p>`;

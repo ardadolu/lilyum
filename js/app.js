@@ -1,7 +1,7 @@
 'use strict';
 /* Test sürümü: /test/ klasöründen açılınca ayrı oda + ayrı yerel depolama kullanır, gerçek verilere dokunmaz */
 const TEST = /\/test\//.test(location.pathname);
-const APP_VERSION = '3.2.0-t3';
+const APP_VERSION = '3.3.0';
 if (TEST) {
   const P = 'T:', sp = Storage.prototype, g = sp.getItem, st = sp.setItem, rm = sp.removeItem;
   sp.getItem = function(k){ return g.call(this, P + k); };
@@ -178,7 +178,7 @@ async function wipeLocal(){
   try { const sub = await currentSub(); if (sub) { const id = await endpointId(sub.endpoint); await sub.unsubscribe().catch(() => {}); if (ME) await R(`push/${ME}/${id}`).remove().catch(() => {}); } } catch(e){}
   try { const keep = ['dh_mode', 'dh_apptheme', 'dh_devid']; const pre = TEST ? 'T:' : ''; Object.keys(localStorage).filter(k => k.startsWith(pre + 'dh_') && !keep.includes(k.slice(pre.length))).forEach(k => localStorage.removeItem(k.slice(pre.length))); } catch(e){}
   try { indexedDB.deleteDatabase(IDB_NAME); } catch(e){}
-  E2E.key = null;
+  E2E.key = null; E2E.keys = {}; E2E.v = 1;
 }
 $('#logoutBtn').addEventListener('click', async () => {
   const btn = $('#logoutBtn'), pend = (typeof outboxAll === 'function' ? outboxAll().length : 0) + (typeof MEDIA_OUT !== 'undefined' ? MEDIA_OUT.size : 0);
@@ -297,7 +297,8 @@ function listenShared(){
 
 function sendSignal(type){
   R('signals/' + PARTNER).set({ type, from:ME, ts:TS, id:rid() });
-  pushTo(PARTNER, { title:nameOf(ME), body:(SIG[type] || SIG.heart).t(nameOf(ME)), tag:'sig', url:'./' });
+  // Titreşim/kalp/SOS: karşı taraf uygulamayı açık tutsa bile bildirim gelsin ki telefon fiziksel olarak titresin (tarayıcı, dokunulmamış sayfada titreşimi engelliyor)
+  pushTo(PARTNER, { title:nameOf(ME), body:(SIG[type] || SIG.heart).t(nameOf(ME)), tag:'sig', url:'./', vib:(SIG[type] || SIG.heart).v }, ['vibrate', 'heart', 'sos'].includes(type) ? { force:true } : {});
   vibrate(30);
   toast({ heart:'💓 Kalp ritmin gönderildi', vibrate:'📳 Titreşim gönderildi', think:`💭 ${nameOf(PARTNER)} onu düşündüğünü bilecek`, night:'🌙 İyi geceler dedin, uyku modu açık', morning:'☀️ Günaydın dedin' }[type] || 'Gönderildi');
 }
@@ -557,7 +558,7 @@ async function sendMsg(fields, opt = {}){
   if (REPLY && !opt.noReply) { o.replyTo = Object.assign({}, REPLY); clearReply(); }
   const vm = vanishMs(); if (vm && o.type !== 'system') o.expireAt = now() + vm;
   if (e2eOn() && text && o.type !== 'system') {
-    if (!E2E.key) { toast('🔒 Şifreleme açık — önce sohbet parolasını gir'); openE2ESheet(); return; }
+    if (!e2eReady()) { toast('🔒 Şifreleme açık — önce sohbet parolasını gir'); openE2ESheet(); return; }
     o.enc = await e2eEnc(text); text = '';
     if (o.replyTo) o.replyTo.text = '🔒';
   }
@@ -726,7 +727,7 @@ $('#distCard').addEventListener('click', e => {
     if (!navigator.geolocation) { toast('Konum bu cihazda desteklenmiyor'); return; }
     toast('📍 Konum alınıyor…', 6000);
     navigator.geolocation.getCurrentPosition(
-      p => { R('locations/' + ME).set({ lat:p.coords.latitude, lng:p.coords.longitude, ts:TS }); toast('Konumun güncellendi'); },
+      p => { R('locations/' + ME).set({ lat:Math.round(p.coords.latitude * 1e3) / 1e3, lng:Math.round(p.coords.longitude * 1e3) / 1e3, ts:TS }); toast('Konumun güncellendi'); },
       () => toast('Konum alınamadı — izin verdiğinden emin ol'),
       { enableHighAccuracy:true, timeout:15000, maximumAge:60000 });
   }
@@ -859,7 +860,7 @@ function renderChatHeader(){
   $('#chatAv').innerHTML = avatar(PARTNER, 'md') + (p.online ? '<i class="dot"></i>' : '');
   $('#chatName').innerHTML = esc(nameOf(PARTNER)) + streakBadge();
   const extra = (typeof e2eOn === 'function' && e2eOn() ? ' · 🔒' : '') + (typeof vanishMs === 'function' && vanishMs() ? ' · ⏳' + VANISH[vanishKey()][0] : '');
-  $('#chatSub').innerHTML = partnerTyping() ? '<span class="typing-txt">yazıyor…</span>' : esc((typeof partnerSleeping === 'function' && partnerSleeping() ? '😴 Uyuyor' : USERS[PARTNER].city + ' · ' + (p.online ? 'Çevrimiçi' : fmtSeen(p.lastSeen))) + extra);
+  $('#chatSub').innerHTML = partnerTyping() ? '<span class="typing-txt">yazıyor…</span>' : esc((typeof partnerSleeping === 'function' && partnerSleeping() ? '😴 Uyuyor' : (p.online ? 'Çevrimiçi' : fmtSeen(p.lastSeen))) + extra);
 }
 function renderChat(toBottom){
   const list = $('#msgList');
@@ -870,7 +871,7 @@ function renderChat(toBottom){
   let html = renderFrom > 0
     ? `<div class="load-more">↑ Daha eski ${renderFrom} mesaj — yüklemek için yukarı kaydır</div>`
     : !FULL ? '<div class="load-more">↑ Daha eski mesajlar için yukarı kaydır</div>'
-    : `<div class="chat-begin">${avatar(PARTNER, 'xl')}<b>${esc(nameOf(PARTNER))}</b><span class="mut small">Lilyum · ${USERS.arda.city} ☀️ ↔ 🌙 ${USERS.yagmur.city}</span></div>`;
+    : `<div class="chat-begin">${avatar(PARTNER, 'xl')}<b>${esc(nameOf(PARTNER))}</b><span class="mut small">Lilyum 🌸</span></div>`;
   if (!MSGS.length) html += '<div class="chat-empty">İlk mesajı sen gönder ✨</div>';
   computeGroups(renderFrom);
   for (let i = renderFrom; i < MSGS.length; i++) { if (MSGS[i]._inGroup) continue; html += rowHTML(MSGS[i], MSGS[i - 1], i === renderFrom); }
@@ -1148,7 +1149,7 @@ function openEditSheet(m){
       const t = ta.value.trim(); if (!t) { toast('Boş bırakılamaz'); return; }
       if (t === m.text) { closeSheet(); return; }
       const u = { text:t, edited:true, editedAt:TS };
-      if (m.enc || e2eOn()) { if (!E2E.key) { openE2ESheet(); return; } u.enc = await e2eEnc(t); u.text = ''; }
+      if (m.enc || e2eOn()) { if (!e2eReady()) { openE2ESheet(); return; } u.enc = await e2eEnc(t); u.text = ''; }
       if (SCHEMA.text !== 'text') u[SCHEMA.text] = u.text;
       MSG_REF.child(m.key).update(u).catch(err => toast('Düzenlenemedi: ' + err.message));
       closeSheet();
@@ -1184,7 +1185,7 @@ function syncComposer(){
   const cb = input.closest('.cbox'); if (cb) cb.classList.toggle('has-text', has);
 }
 // Yazma çubuğundaki kısayollar (kamera, galeri, GIF): "+" menüsündeki aynı araçları çalıştırır
-$$('.cbox [data-q]').forEach(b => b.addEventListener('click', () => { if (b.classList.contains('qcam') && input.value.trim()) { openSearch(); return; } const t = $(`#drawer [data-tool="${b.dataset.q}"]`); if (t) t.click(); }));
+$$('.cbox [data-q]').forEach(b => b.addEventListener('click', () => { if (b.classList.contains('qcam') && input.value.trim()) { openBubbleMenu(); return; } const t = $(`#drawer [data-tool="${b.dataset.q}"]`); if (t) t.click(); }));
 input.addEventListener('input', () => { syncComposer(); setTyping(!!input.value.trim()); saveDraft(); });
 let typingT = null, typingLastSet = 0;
 function setTyping(on){
@@ -1212,7 +1213,7 @@ input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey &&
 input.addEventListener('focus', () => { $('#drawer').classList.remove('open'); $('#plusBtn').classList.remove('open'); });
 function sendText(){
   const t = input.value.trim(); if (!t) return;
-  if (e2eOn() && !E2E.key) { openE2ESheet(); return; }
+  if (e2eOn() && !e2eReady()) { openE2ESheet(); return; }
   sendMsg({ type:'text', text:t });
   input.value = ''; syncComposer(); setTyping(false); saveDraft();
   keepKeyboard();
@@ -2772,6 +2773,7 @@ $('#topActions').addEventListener('click', async e => {
     else openSheet(`<h3>📲 Ana Ekrana Ekle</h3><div class="stack"><p>1. Safari'de alttaki <b>Paylaş</b> (⬆️) düğmesine dokun.</p><p>2. <b>Ana Ekrana Ekle</b>'yi seç.</p><p>3. Uygulamayı ana ekrandaki simgeden aç. Bildirimler de ancak bu şekilde çalışır.</p><button class="btn full" id="insOk">Tamam</button></div>`, b => { $('#insOk', b).onclick = closeSheet; });
   }
   if (b.dataset.top === 'notif') {
+    if (!('Notification' in window)) { enableNotifications(); return; }
     if (Notification.permission === 'granted') { toast('🔔 Bildirimler açık'); return; }
     if (Notification.permission === 'denied') { toast('Bildirimler tarayıcı ayarlarından engellenmiş'); return; }
     const r = await Notification.requestPermission(); renderTopActions();
@@ -2798,7 +2800,7 @@ function jumpToMsg(key){
 function openChatMenu(){
   const pins = Object.keys(S.pins || {}).filter(k => MSG_MAP.has(k)).length;
   const sc = Object.values(S.scheduled || {}).filter(v => v && v.by === ME).length;
-  openSheet(`<div class="chat-menu-head">${avatar(PARTNER, 'lg')}<b>${esc(nameOf(PARTNER))}</b><small class="mut">${USERS[PARTNER].city} · ${msgTotal().toLocaleString('tr-TR')} mesaj</small></div>
+  openSheet(`<div class="chat-menu-head">${avatar(PARTNER, 'lg')}<b>${esc(nameOf(PARTNER))}</b><small class="mut">${msgTotal().toLocaleString('tr-TR')} mesaj</small></div>
     <button class="sheet-item" data-m="search">🔍 Mesajlarda Ara</button>
     <button class="sheet-item" data-m="pins">📌 Sabitlenen Mesajlar${pins ? ` (${pins})` : ''}</button>
     <button class="sheet-item" data-m="sched">⏰ Zamanlanmış Mesajlar${sc ? ` (${sc})` : ''}</button>
@@ -2873,7 +2875,7 @@ function openScheduleSheet(){
       const at = v ? new Date(v).getTime() : 0;
       if (!t) { toast('Mesaj yaz'); return; }
       if (!at || at < now() + 30000) { toast('İleri bir saat seç'); return; }
-      (async () => { const item = { by:ME, at, ts:TS }; if (e2eOn()) { if (!E2E.key) { openE2ESheet(); return; } item.enc = await e2eEnc(t); } else item.text = t; R('scheduled').push(item); toast('⏰ Mesaj zamanlandı'); closeSheet(); })();
+      (async () => { const item = { by:ME, at, ts:TS }; if (e2eOn()) { if (!e2eReady()) { openE2ESheet(); return; } item.enc = await e2eEnc(t); } else item.text = t; R('scheduled').push(item); toast('⏰ Mesaj zamanlandı'); closeSheet(); })();
     };
     $('#scList', b).onclick = e => { const c = e.target.closest('[data-cancel]'); if (c) { R('scheduled/' + c.dataset.cancel).remove(); c.closest('.sd-custom').remove(); toast('İptal edildi'); } };
   });
@@ -3320,19 +3322,28 @@ function canvasBlob(c, type, q){ return new Promise(r => c.toBlob(r, type, q)); 
 /* =========================================================
    20. UÇTAN UCA ŞİFRELEME (sohbet parolası → AES-GCM)
    ========================================================= */
-const E2E = { key:null }, DEC = {};
-const E2E_LS = 'dh_e2e_' + ROOM;
+// Anahtar sürümleri: parola değişince yeni sürüm (v2, v3…) oluşur; eski anahtarlar yeni anahtarla şifrelenip e2e/wrap'te saklanır,
+// böylece yeni parolayı giren cihaz eski mesajları da açabilir. Mesajlarda kv alanı yoksa sürüm 1'dir.
+const E2E = { key:null, v:1, keys:{} }, DEC = {};
+const E2E_LS = 'dh_e2e_' + ROOM, E2E_LSK = 'dh_e2ek_' + ROOM;
 const e2eOn = () => !!(S.e2e && S.e2e.on);
-async function e2eDerive(pass){
+const e2eCurV = () => +((S.e2e || {}).v || 1);
+const e2eReady = () => !!E2E.key && E2E.v >= e2eCurV();
+async function e2eDerive(pass, v = 1){
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name:'PBKDF2', salt:new TextEncoder().encode('dumanla-e2e-' + ROOM), iterations:200000, hash:'SHA-256' }, base, { name:'AES-GCM', length:256 }, true, ['encrypt','decrypt']);
+  return crypto.subtle.deriveKey({ name:'PBKDF2', salt:new TextEncoder().encode('dumanla-e2e-' + ROOM + (v > 1 ? '-v' + v : '')), iterations:200000, hash:'SHA-256' }, base, { name:'AES-GCM', length:256 }, true, ['encrypt','decrypt']);
 }
-async function e2eEnc(text, key){ const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, key || E2E.key, new TextEncoder().encode(text)); return { iv:b64(iv), ct:b64(ct) }; }
-async function e2eDec(enc, key){ const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv:unb64(enc.iv) }, key || E2E.key, unb64(enc.ct)); return new TextDecoder().decode(pt); }
+async function e2eEnc(text, key){ const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, key || E2E.key, new TextEncoder().encode(text)); const o = { iv:b64(iv), ct:b64(ct) }; if (!key && E2E.v > 1) o.kv = E2E.v; return o; }
+async function e2eDec(enc, key){ const k = key || E2E.keys[enc.kv || 1] || E2E.key; const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv:unb64(enc.iv) }, k, unb64(enc.ct)); return new TextDecoder().decode(pt); }
+const e2eImport = raw => crypto.subtle.importKey('raw', unb64(raw), 'AES-GCM', true, ['encrypt','decrypt']);
 async function e2eLoadLocal(){
-  try { const raw = localStorage.getItem(E2E_LS); if (raw) E2E.key = await crypto.subtle.importKey('raw', unb64(raw), 'AES-GCM', true, ['encrypt','decrypt']); } catch(e) { E2E.key = null; }
+  try { const j = JSON.parse(localStorage.getItem(E2E_LSK) || 'null');
+    if (j && j.keys) { E2E.keys = {}; for (const v in j.keys) E2E.keys[v] = await e2eImport(j.keys[v]); E2E.v = +j.v || 1; E2E.key = E2E.keys[E2E.v] || null; return; }
+    const raw = localStorage.getItem(E2E_LS); if (raw) { E2E.key = await e2eImport(raw); E2E.v = 1; E2E.keys = { 1:E2E.key }; } } catch(e) { E2E.key = null; E2E.keys = {}; }
 }
-async function e2eSaveLocal(key){ E2E.key = key; try { localStorage.setItem(E2E_LS, b64(await crypto.subtle.exportKey('raw', key))); } catch(e){} decryptAll(); renderE2EBar(); }
+async function e2eSaveLocal(key, v = 1, more){ E2E.keys = Object.assign({}, E2E.keys, more || {}, { [v]:key }); E2E.key = key; E2E.v = v;
+  try { const o = {}; for (const kv in E2E.keys) o[kv] = b64(await crypto.subtle.exportKey('raw', E2E.keys[kv])); localStorage.setItem(E2E_LSK, JSON.stringify({ v, keys:o })); localStorage.setItem(E2E_LS, o[v]); } catch(e){}
+  decryptAll(); renderE2EBar(); }
 function queueDecrypt(m){
   if (!E2E.key || !m.enc) return;
   const ct = m.enc.ct;
@@ -3345,7 +3356,7 @@ function queueDecrypt(m){
 function decryptAll(){ MSGS.forEach(m => { if (m.locked) queueDecrypt(m); }); }
 function renderE2EBar(){
   const bar = $('#e2eBar'); if (!bar) return;
-  const need = e2eOn() && !E2E.key || MSGS.some(m => m.locked) && !E2E.key;
+  const need = e2eOn() && !e2eReady() || MSGS.some(m => m.locked) && !E2E.key;
   bar.classList.toggle('hidden', !need);
   bar.innerHTML = '🔒 Şifreli sohbet — okumak ve yazmak için sohbet parolasını gir <b>›</b>';
 }
@@ -3356,11 +3367,14 @@ function openE2ESheet(){
     h += `<p class="small">Açarsan bundan sonraki mesajlar telefonda şifrelenip öyle gönderilir; Firebase'de yalnızca okunamaz bir veri durur. İkinizin bileceği bir <b>sohbet parolası</b> belirle. Yağmur da kendi telefonunda aynı parolayı bir kez girecek.</p>
       <input id="ep1" type="password" placeholder="Sohbet parolası (en az 6 karakter)"><input id="ep2" type="password" placeholder="Parolayı tekrar yaz">
       <button class="btn pink full" id="eOn">🔒 Şifrelemeyi Aç</button><p class="mut small">Parolayı unutursanız şifreli mesajlar bir daha açılamaz. Eski mesajlar olduğu gibi kalır.</p>`;
-  } else if (!E2E.key) {
-    h += `<p class="small">Bu cihazda sohbet anahtarı yok. ${esc(nameOf(cfg.by))}'ın belirlediği sohbet parolasını gir.</p><input id="ep1" type="password" placeholder="Sohbet parolası"><button class="btn pink full" id="eUnlock">🔓 Anahtarı Kaydet</button>`;
+  } else if (!e2eReady()) {
+    h += `<p class="small">${E2E.key ? '🔁 Sohbet parolası değişti. Yeni parolayı gir.' : 'Bu cihazda sohbet anahtarı yok.'} ${esc(nameOf(cfg.by))}'ın belirlediği sohbet parolasını gir.</p><input id="ep1" type="password" placeholder="Sohbet parolası"><button class="btn pink full" id="eUnlock">🔓 Anahtarı Kaydet</button>`;
   } else {
     h += `<div class="dq-note ok">✅ Bu cihazda anahtar kayıtlı. ${cfg.on ? 'Yeni mesajlar şifreli gidiyor.' : 'Şifreleme şu an kapalı.'}</div>
       ${cfg.on ? '<button class="btn sec full" id="eOff">Şifrelemeyi Kapat (yeni mesajlar şifresiz gider)</button>' : '<button class="btn pink full" id="eReOn">🔒 Şifrelemeyi Tekrar Aç</button>'}
+      <details class="e2e-chg"><summary class="btn sec full">🔁 Sohbet parolasını değiştir</summary>
+        <input id="ec0" type="password" placeholder="Şu anki parola"><input id="ec1" type="password" placeholder="Yeni parola (en az 6)"><input id="ec2" type="password" placeholder="Yeni parola tekrar">
+        <button class="btn pink full" id="eChg">Parolayı değiştir</button><p class="mut small">Eski mesajlar okunmaya devam eder. ${esc(nameOf(PARTNER))} bir sonraki açılışta yeni parolayı bir kez girer.</p></details>
       <button class="btn danger full" id="eForget">Anahtarı Bu Cihazdan Sil</button>`;
   }
   openSheet(h + '</div>', b => {
@@ -3378,12 +3392,27 @@ function openE2ESheet(){
     const un = $('#eUnlock', b);
     if (un) un.onclick = async () => {
       un.disabled = true; un.textContent = 'Kontrol ediliyor…';
-      try { const key = await e2eDerive($('#ep1', b).value); if (await e2eDec(cfg.check, key) !== 'dumanla-ok') throw 0; await e2eSaveLocal(key); closeSheet(); toast('🔓 Anahtar kaydedildi'); }
+      try { const v = e2eCurV(); const key = await e2eDerive($('#ep1', b).value, v); if (await e2eDec(cfg.check, key) !== 'dumanla-ok') throw 0;
+        const more = {}; for (const ov in (cfg.wrap || {})) { try { more[ov] = await e2eImport(await e2eDec(cfg.wrap[ov], key)); } catch(x) {} }
+        await e2eSaveLocal(key, v, more); closeSheet(); toast('🔓 Anahtar kaydedildi'); }
       catch(e) { toast('Parola yanlış'); un.disabled = false; un.textContent = '🔓 Anahtarı Kaydet'; }
     };
     const off = $('#eOff', b); if (off) armConfirm(off, () => { R('e2e/on').set(false); sysMsg(`🔓 ${nameOf(ME)} uçtan uca şifrelemeyi kapattı`); closeSheet(); });
     const re = $('#eReOn', b); if (re) re.onclick = () => { R('e2e/on').set(true); sysMsg(`🔒 ${nameOf(ME)} uçtan uca şifrelemeyi açtı`); closeSheet(); };
-    const fg = $('#eForget', b); if (fg) armConfirm(fg, () => { E2E.key = null; try { localStorage.removeItem(E2E_LS); } catch(e){} closeSheet(); renderE2EBar(); toast('Anahtar silindi'); });
+    const cg = $('#eChg', b); if (cg) cg.onclick = async () => {
+      const p0 = $('#ec0', b).value, p1 = $('#ec1', b).value, p2 = $('#ec2', b).value;
+      if (p1.length < 6) return toast('Yeni parola en az 6 karakter'); if (p1 !== p2) return toast('Yeni parolalar aynı değil'); if (p1 === p0) return toast('Yeni parola eskisiyle aynı');
+      cg.disabled = true; cg.textContent = 'Değiştiriliyor…';
+      try { const cv = e2eCurV(); const ok = await e2eDec(cfg.check, await e2eDerive(p0, cv)).catch(() => ''); if (ok !== 'dumanla-ok') throw new Error('Şu anki parola yanlış');
+        const nv = cv + 1, nk = await e2eDerive(p1, nv), wrap = {};
+        for (const ov in E2E.keys) wrap[ov] = await e2eEnc(b64(await crypto.subtle.exportKey('raw', E2E.keys[ov])), nk);
+        const check = Object.assign(await e2eEnc('dumanla-ok', nk), { kv:nv });
+        const r = await R('e2e').transaction(x => (x && +(x.v || 1) === cv) ? Object.assign(x, { v:nv, check, wrap, by:ME, ts:Date.now() }) : undefined);
+        if (!r.committed) throw new Error('Parola az önce başka cihazda değişti, tekrar dene');
+        await e2eSaveLocal(nk, nv); sysMsg(`🔁 ${nameOf(ME)} sohbet parolasını değiştirdi`); closeSheet(); toast('🔁 Parola değişti');
+      } catch(err) { toast(err.message || 'Değiştirilemedi'); cg.disabled = false; cg.textContent = 'Parolayı değiştir'; }
+    };
+    const fg = $('#eForget', b); if (fg) armConfirm(fg, () => { E2E.key = null; E2E.keys = {}; E2E.v = 1; try { localStorage.removeItem(E2E_LSK); } catch(e){} try { localStorage.removeItem(E2E_LS); } catch(e){} closeSheet(); renderE2EBar(); toast('Anahtar silindi'); });
   });
 }
 
@@ -3949,7 +3978,7 @@ function startLive(min){
   const until = now() + min * 60e3;
   LIVE_WATCH = navigator.geolocation.watchPosition(p => {
     if (Date.now() - LIVE_LAST < 15000) return; LIVE_LAST = Date.now();
-    R('live/' + ME).set({ lat:p.coords.latitude, lng:p.coords.longitude, ts:TS, until });
+    R('live/' + ME).set({ lat:Math.round(p.coords.latitude * 1e4) / 1e4, lng:Math.round(p.coords.longitude * 1e4) / 1e4, ts:TS, until });
   }, () => toast('Konum alınamadı — izin verdiğinden emin ol'), { enableHighAccuracy:true, maximumAge:10000, timeout:20000 });
   LIVE_LAST = 0;
   sendMsg({ type:'text', text:`🚗 Yola çıktım! Canlı konumum ${min >= 60 ? min / 60 + ' saat' : min + ' dakika'} açık 💞` }, { noReply:true });
@@ -7353,7 +7382,7 @@ function openProfile(u = ME){
           <div class="ring ${ring}" id="pfAv">${avatar(u, 'xl')}</div>
           <div class="pf-stats"><div><b>${days == null ? '–' : days.toLocaleString('tr-TR')}</b><span>gün</span></div><div><b>${memN == null ? '…' : memN.toLocaleString('tr-TR')}</b><span>anı</span></div><div><b>${stN == null ? '…' : stN.toLocaleString('tr-TR')}</b><span>hikâye</span></div></div>
         </div>
-        <div class="pf-bio"><b>${esc(nameOf(u))}</b>${USERS[u] ? `<span class="mut">${esc(USERS[u].city)}</span>` : ''}
+        <div class="pf-bio"><b>${esc(nameOf(u))}</b>
           ${p.bio ? `<p>${esc(p.bio)}</p>` : (isMe ? '<p class="mut">Kendinden bahset…</p>' : '')}
           ${link ? `<a class="pf-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${ICO.link}${esc(linkLabel(link))}</a>` : ''}
           ${song ? `<button class="pf-song" data-mus="pf-${u}">${ICO.note}<span><b>${esc(song.t || '')}</b>${song.a ? ' · ' + esc(song.a) : ''}</span><span class="mp">▶</span></button>` : ''}
@@ -7551,7 +7580,7 @@ function openChatInfo(){
       const grid = tab === 'media' ? (media.length ? `<div class="pf-grid ci-grid">${media.slice(0, 300).map(x => `<button data-mu="${esc(x.u)}" data-v="${x.v ? 1 : ''}"><img loading="lazy" src="${esc(x.v ? cldPoster(x.u, 300) : cldThumb(x.u, 300))}" alt="">${x.v ? '<i class="ci-play">▶</i>' : ''}</button>`).join('')}</div>` : '<p class="mut center pf-empty">Henüz fotoğraf ya da video yok</p>')
         : tab === 'links' ? (links.length ? links.slice(0, 200).map(m => { const u = safeLink((m.text.match(URL_RE) || [])[0]); return u ? `<a class="ci-link" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><span class="ci-li">${ICO.link}</span><span><b>${esc(linkLabel(u))}</b><small class="mut">${esc(nameOf(m.sender))} · ${fmtDate(new Date(m.ts))}</small></span></a>` : ''; }).join('') : '<p class="mut center pf-empty">Paylaşılan bağlantı yok</p>')
         : (voices.length ? voices.slice(0, 200).map(m => `<button class="ci-link" data-jump="${esc(m.key)}"><span class="ci-li">🎤</span><span><b>Sesli mesaj · ${esc(nameOf(m.sender))}</b><small class="mut">${fmtDate(new Date(m.ts))} ${fmtTime(m.ts)}</small></span></button>`).join('') : '<p class="mut center pf-empty">Sesli mesaj yok</p>');
-      body.innerHTML = `<div class="ci-head"><div class="ring ${ring}" id="ciAv">${avatar(PARTNER, 'xl')}</div><b class="ci-name">${esc(nameOf(PARTNER))}</b><small class="mut">${esc(USERS[PARTNER].city)} · ${msgTotal().toLocaleString('tr-TR')} mesaj</small></div>
+      body.innerHTML = `<div class="ci-head"><div class="ring ${ring}" id="ciAv">${avatar(PARTNER, 'xl')}</div><b class="ci-name">${esc(nameOf(PARTNER))}</b><small class="mut">${msgTotal().toLocaleString('tr-TR')} mesaj</small></div>
         <div class="ci-acts">
           <button data-ci="profile"><span>${'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'}</span>Profil</button>
           <button data-ci="search"><span><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span>Ara</button>
@@ -7997,7 +8026,7 @@ openSettings = function(){ _openSettings3();
   lo.insertAdjacentHTML('beforebegin', `<button class="sheet-item" data-s3="privacy">🔕 Gizlilik & sessiz saatler <small>${(pushPrefs(ME).quiet || {}).on ? 'Sessiz saat açık' : ''}</small></button>
     <button class="sheet-item" data-s3="restore">♻️ Yedekten geri yükle</button><button class="sheet-item" data-s3="errlog">🪲 Hata kaydı <small>${ERRS.length || ''}</small></button><button class="sheet-item" data-s3="guide">📖 Kullanım rehberi</button>`);
 };
-document.addEventListener('click', e => { const x = e.target.closest('[data-s3]'); if (!x) return; e.stopPropagation(); ({ privacy:openPrivacy3, restore:openRestore3, errlog:openErrLog, guide:openGuide3 })[x.dataset.s3](); }, true);
+document.addEventListener('click', e => { const x = e.target.closest('[data-s3]'); if (!x) return; e.stopPropagation(); const fn = ({ privacy:openPrivacy3, restore:openRestore3, errlog:openErrLog, guide:openGuide3, quota:openQuota3 })[x.dataset.s3]; if (fn) fn(); }, true);
 // ---- Mesaj menüsü: "Benden sil" (sadece bu hesapta gizler) ve "Paylaş" ----
 const HIDDEN3 = new Set();
 const _openMsgActions3 = openMsgActions;
@@ -8028,6 +8057,9 @@ function renderCdCard3(){ let el = $('#cdCard'); const sp = $('#specialCard'); i
   const g = Math.floor((p.at - now()) / 864e5), h = Math.floor((p.at - now()) % 864e5 / 36e5);
   el.hidden = false; el.innerHTML = `<span>${esc(p.e || '⏳')} <b>${esc(p.t)}</b><small class="mut" style="display:block">${new Date(p.at).toLocaleDateString('tr-TR', { day:'numeric', month:'long' })}</small></span><span><b class="n">${g}</b> gün <b class="n">${h}</b> sa</span>`; }
 setInterval(() => { if (S.geri) renderCdCard3(); }, 60000);
+// ---- Konum gizliliği: süresi dolan canlı konumu veritabanından da sil; eski hassas konum kaydını yuvarla ----
+setInterval(() => { try { const lv = (S.live || {})[ME]; if (lv && lv.until && lv.until < now()) R('live/' + ME).remove(); const l = (S.locs || {})[ME];
+  if (l && typeof l.lat === 'number' && (Math.round(l.lat * 1e3) / 1e3 !== l.lat || Math.round(l.lng * 1e3) / 1e3 !== l.lng)) R('locations/' + ME).update({ lat:Math.round(l.lat * 1e3) / 1e3, lng:Math.round(l.lng * 1e3) / 1e3 }); } catch(e) {} }, 60000);
 // ---- Uygulama simgesinde okunmamış sayısı ----
 let BADGE3 = -1;
 function updateBadge3(){ try { if (!('setAppBadge' in navigator)) return; const n = typeof unreadCount === 'function' ? unreadCount() : 0; if (n === BADGE3) return; BADGE3 = n; (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}); } catch(e) {} }
@@ -8043,3 +8075,210 @@ listenShared = function(){ _listenShared3();
   if (!lsGet('dh_loginAt', '')) lsSet('dh_loginAt', String(Date.now()));
   setTimeout(() => { runMod('c-kutlama', 'check'); if (!lsGet('dh_guide3', '')) openGuide3(); }, 4000);
 };
+// ---- Depolama kullanımı (Cloudinary): yüklenen her dosyanın boyutu sayılır; ücretsiz kotaya yaklaşınca uyarır (ücretsiz plan ücret kesmez, sadece durur) ----
+const CLD_SOFT = 18 * 1073741824; // ~18 GB: ücretsiz ~25 kredinin güvenli payı
+const _cloudUpload3 = cloudUpload;
+cloudUpload = async function(file, rtype, opt){ const url = await _cloudUpload3(file, rtype, opt);
+  try { const ym = ymd(new Date(now())).slice(0, 7), sz = +(file && file.size) || 0;
+    R('quota/total').transaction(v => (+v || 0) + sz).then(r => { const t = +r.snapshot.val() || 0; if (t > CLD_SOFT && !sessionStorage.getItem('qw')) { sessionStorage.setItem('qw', '1'); toast('📦 Fotoğraf/video alanı dolmaya yaklaştı — Ayarlar → Depolama', 5000); } });
+    R('quota/m/' + ym).transaction(v => ({ b:((v || {}).b || 0) + sz, n:((v || {}).n || 0) + 1 })); } catch(e) {}
+  return url; };
+function openQuota3(){ Promise.all([R('quota/total').once('value'), R('quota/m').limitToLast(6).once('value')]).then(([t, m]) => { const T = +t.val() || 0, M = m.val() || {}, gb = b => (b / 1073741824).toFixed(2) + ' GB';
+  openSheet(`<h3>📦 Depolama</h3><p class="small">Bu uygulamadan yüklenen toplam: <b>${gb(T)}</b> <small class="mut">(sayım bu sürümden itibaren)</small></p><div class="sn-bar"><i style="width:${Math.min(100, T / CLD_SOFT * 100)}%"></i></div>
+    ${Object.entries(M).reverse().map(([k, v]) => `<div class="uy-row"><span>${esc(k)}</span><span>${v.n || 0} dosya · ${gb(v.b || 0)}</span></div>`).join('')}
+    <p class="mut small">Cloudinary ve Firebase ücretsiz planda; kota dolarsa ücret kesilmez, yalnızca yeni yükleme durur. Yer açmak için eski tek seferlik/kaybolan medya zaten otomatik silinir.</p>`); }); }
+document.addEventListener('click', e => { const x = e.target.closest('[data-s3="quota"]'); if (!x) return; e.stopPropagation(); openQuota3(); }, true);
+const _openSettings4 = openSettings;
+openSettings = function(){ _openSettings4(); const g = $('#sheet [data-s3="guide"]'); if (g) g.insertAdjacentHTML('beforebegin', '<button class="sheet-item" data-s3="quota">📦 Depolama kullanımı</button>'); };
+// ---- Arama sırasında uygulamayı kullanma: arama ekranını küçült (sohbete/oyunlara dön), dokununca geri büyüt ----
+(() => { const cs = $('#callScreen'); if (!cs) return;
+  cs.insertAdjacentHTML('afterbegin', '<button class="call-min-btn" id="callMinBtn" aria-label="Küçült">⌄</button>');
+  $('#callMinBtn').onclick = e => { e.stopPropagation(); cs.classList.add('mini'); toast('📞 Arama sürüyor — geri dönmek için üstteki balona dokun'); };
+  cs.addEventListener('click', e => { if (cs.classList.contains('mini') && !e.target.closest('#callActions button')) { cs.classList.remove('mini'); } });
+})();
+// ---- Oyunlar sekmesi: arama kutusu ve dokununca katlanan bölüm başlıkları (tercih bu cihazda saklanır) ----
+(() => { const sc = $('.hub-scroll'), first = $('#secTogether'); if (!sc || !first) return;
+  first.insertAdjacentHTML('beforebegin', '<label id="gSearch" style="display:none">🔍<input type="search" placeholder="Oyun / özellik ara" autocomplete="off"></label>');
+  let closed = {}; try { closed = JSON.parse(localStorage.getItem('dh_gcoll') || '{}'); } catch(e) {}
+  const GRIDS = ['togetherGrid', 'gamesGrid', 'togGrid2', 'modGrid', 'arcGrid', 'phoGrid', 'musGrid', 'lifeGrid'];
+  const pairs = () => GRIDS.map(g => { const gr = document.getElementById(g); const t = gr && gr.previousElementSibling; return gr && t && t.classList.contains('section-title') ? [t, gr] : null; }).filter(Boolean);
+  const apply = () => pairs().forEach(([t, g]) => { t.classList.add('coll-t'); const c = !!closed[g.id]; t.classList.toggle('closed', c); g.classList.toggle('coll-hid', c); });
+  const mark = () => { ['gSearch', 'secTog2', 'togGrid2', 'secNew', 'modGrid', 'secArc', 'arcGrid', 'secPho', 'phoGrid', 'secMus', 'musGrid', 'secLife', 'lifeGrid'].forEach(i => { const el = document.getElementById(i); if (el) el.classList.add('g-sec'); }); };
+  mark(); setTimeout(() => { mark(); apply(); }, 0); setTimeout(() => { mark(); apply(); }, 2000);
+  sc.addEventListener('click', e => { const t = e.target.closest('.section-title.coll-t'); if (!t || $('#hub').dataset.tab !== 'games') return; const g = t.nextElementSibling; if (!g) return;
+    closed[g.id] = !closed[g.id]; try { localStorage.setItem('dh_gcoll', JSON.stringify(closed)); } catch(err) {} apply(); });
+  const inp = $('#gSearch input'); const norm = x => (x || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g, '');
+  inp.addEventListener('input', () => { const q = norm(inp.value.trim());
+    pairs().forEach(([t, g]) => { let any = false; [...g.children].forEach(c => { const hit = !q || norm(c.textContent).includes(q); c.classList.toggle('g-hid', !hit); any = any || hit; });
+      if (q) { g.classList.toggle('coll-hid', !any); t.classList.toggle('g-hid', !any); } else { t.classList.remove('g-hid'); } });
+    if (!q) apply(); });
+})();
+// ---- Gereksiz yeniden çizimleri azalt: aynı karede gelen çok sayıda güncelleme tek çizime iner ----
+(() => { const coal = fn => { let q = false; return function(){ if (q) return; q = true; requestAnimationFrame(() => { q = false; try { fn(); } catch(e) { logErr(e.message, fn.name); } }); }; };
+  renderTogetherGrid = coal(renderTogetherGrid); renderDist = coal(renderDist); renderNotes = coal(renderNotes); })();
+
+/* =========================================================
+   3.3 — Sohbet düzenlemeleri (kullanıcı istekleri)
+   ========================================================= */
+// ---- Yazarken soldaki büyüteç: yazdığın mesajı nasıl göndereceğini seç (efekt, hayalet, yapboz, bulanık, süreli, zamanla) ----
+function openBubbleMenu(){
+  const inp = $('#msgInput'), t = inp.value.trim(); if (!t) return;
+  const done = () => { inp.value = ''; try { syncComposer(); saveDraft(); setTyping(false); } catch(e) {} closeSheet(); };
+  const need = () => { if (e2eOn() && !e2eReady()) { openE2ESheet(); return true; } return false; };
+  openSheet(`<h3>💬 Bu mesajı nasıl gönderelim?</h3><p class="mut small center" style="margin-bottom:8px">“${esc(t.slice(0, 70))}${t.length > 70 ? '…' : ''}”</p>
+    <button class="sheet-item" data-bm="fx">✨ Efektle gönder <small>kalpler, konfeti…</small></button>
+    <button class="sheet-item" data-bm="ghost">👻 Hayalet <small>açınca birkaç saniye görünür</small></button>
+    <div class="seg" id="bmG" style="margin:-4px 0 8px"><button data-s="5">5 sn</button><button data-s="10" class="on">10 sn</button><button data-s="30">30 sn</button></div>
+    <button class="sheet-item" data-bm="puzzle">🧩 Yapboz <small>dokundukça açılır</small></button>
+    <button class="sheet-item" data-bm="blur">👁️‍🗨️ Bulanık kart <small>dokununca netleşir</small></button>
+    <div class="sheet-item" style="display:block">⏳ Süreli mesaj <small>süre dolunca ikiniz için de silinir</small><div class="seg" style="margin-top:8px"><button data-van="3600000">1 saat</button><button data-van="86400000">24 saat</button><button data-van="604800000">7 gün</button></div></div>
+    <button class="sheet-item" data-bm="schedule">⏰ Zamanla <small>ileri bir saatte gönderilir</small></button>
+    <button class="sheet-item" data-bm="search">🔍 Sohbette bu kelimeyi ara</button>`, b => {
+    let secs = 10;
+    $('#bmG', b).onclick = e => { const x = e.target.closest('[data-s]'); if (!x) return; secs = +x.dataset.s; $$('#bmG button', b).forEach(y => y.classList.toggle('on', y === x)); };
+    b.addEventListener('click', e => {
+      const v = e.target.closest('[data-van]'); if (v) { if (need()) return; sendMsg({ type:'text', text:t, expireAt:now() + +v.dataset.van }); toast('⏳ Süreli mesaj gönderildi'); done(); return; }
+      const x = e.target.closest('[data-bm]'); if (!x) return; const k = x.dataset.bm;
+      if (k === 'fx') { closeSheet(); openFxSheet(); return; }
+      if (k === 'search') { closeSheet(); openSearch(); setTimeout(() => { const si = document.querySelector('#sheet input[type=search], #sheet input'); if (si) { si.value = t; si.dispatchEvent(new Event('input', { bubbles:true })); } }, 150); return; }
+      if (k === 'schedule') { closeSheet(); openScheduleSheet(); setTimeout(() => { const sc = $('#scT'); if (sc) sc.value = t; inp.value = ''; try { syncComposer(); saveDraft(); } catch(err) {} }, 120); return; }
+      if (need()) return;
+      const f = { type:k, text:t }; f[k] = true; if (k === 'ghost') f.ghostSecs = secs; sendMsg(f); done();
+    });
+  });
+}
+// "+" menüsü sadeleşti: mesaj biçimleri (hayalet, yapboz, bulanık, zamanla) yazarken büyüteçte; not/müzik notu ana sayfadaki notlarda
+(() => { const st = document.createElement('style'); st.textContent = '#drawer [data-tool="ghost"],#drawer [data-tool="puzzle"],#drawer [data-tool="blur"],#drawer [data-tool="schedule"],#drawer [data-tool="music"]{display:none!important}'; document.head.appendChild(st); })();
+
+// ---- Sohbete girince en alttan başla (fotoğraflar sonradan yüklense de); yukarıdayken yeni mesaj gelirse çekme, ↓ düğmesi göster ----
+let STICK_UNTIL = 0, NEW_BELOW = 0;
+const msgList3 = $('#msgList');
+const distB = () => msgList3.scrollHeight - msgList3.scrollTop - msgList3.clientHeight;
+const toBottom3 = smooth => { msgList3.scrollTo({ top:msgList3.scrollHeight, behavior:smooth ? 'smooth' : 'auto' }); NEW_BELOW = 0; updDown(); };
+$('#chat').insertAdjacentHTML('beforeend', '<button id="downBtn" class="down-btn hidden" aria-label="En alta in">↓<i></i></button>');
+const downBtn = $('#downBtn');
+function updDown(){ const far = distB() > 220; downBtn.classList.toggle('hidden', !far); const i = downBtn.querySelector('i'); i.textContent = NEW_BELOW ? (NEW_BELOW > 9 ? '9+' : NEW_BELOW) : ''; i.style.display = NEW_BELOW ? '' : 'none'; if (!far) NEW_BELOW = 0; }
+downBtn.onclick = () => toBottom3(true);
+msgList3.addEventListener('scroll', () => updDown(), { passive:true });
+msgList3.addEventListener('load', () => { if (now() < STICK_UNTIL) msgList3.scrollTop = msgList3.scrollHeight; }, true);
+const _renderChat33 = renderChat;
+renderChat = function(toBottom){ _renderChat33(toBottom); if (toBottom) { STICK_UNTIL = now() + 2500; requestAnimationFrame(() => { msgList3.scrollTop = msgList3.scrollHeight; requestAnimationFrame(() => msgList3.scrollTop = msgList3.scrollHeight); }); } updDown(); };
+msgList3.addEventListener('touchstart', () => { STICK_UNTIL = 0; }, { passive:true }); msgList3.addEventListener('wheel', () => { STICK_UNTIL = 0; }, { passive:true });
+const _appendMsg33 = appendMsg;
+appendMsg = function(m){ const near = distB() < 220; _appendMsg33(m);
+  if (m.sender === ME || near) { msgList3.scrollTop = msgList3.scrollHeight; } else if (m.type !== 'system') { NEW_BELOW++; }
+  updDown(); };
+
+// ---- Galeriden seçilen video ve çoklu fotoğraf: önce önizleme, sonra gönder ----
+$('#fileInput').addEventListener('change', e => {
+  const files = [...e.target.files]; if (!files.length || PENDING_ONCE) return;
+  if (files.length === 1 && /^image\/(jpeg|png|webp|heic|heif)/.test(files[0].type)) return; // tek fotoğraf zaten düzenleyici/önizleme ile açılıyor
+  e.stopImmediatePropagation(); e.target.value = '';
+  const urls = files.slice(0, 30).map(f => ({ f, u:URL.createObjectURL(f) })); let keep = urls.map(() => true);
+  const free = () => urls.forEach(x => URL.revokeObjectURL(x.u));
+  openSheet(`<h3>Gönderilecekler (${urls.length})</h3><div class="pv-grid">${urls.map((x, i) => `<div class="pv-it" data-i="${i}">${/^video\//.test(x.f.type) ? `<video src="${x.u}" muted playsinline preload="metadata" controls></video>` : `<img src="${x.u}" alt="">`}<button class="pv-x" data-x="${i}">✕</button></div>`).join('')}</div>
+    <div class="row2" style="margin-top:10px"><button class="btn sec" id="pvNo">Vazgeç</button><button class="btn pink" id="pvGo">Gönder</button></div>`, b => {
+    b.onclick = async ev => { const x = ev.target.closest('[data-x]'); if (x) { keep[+x.dataset.x] = !keep[+x.dataset.x]; x.closest('.pv-it').classList.toggle('off', !keep[+x.dataset.x]); $('#pvGo', b).textContent = `Gönder (${keep.filter(Boolean).length})`; return; }
+      if (ev.target.id === 'pvNo') { closeSheet(); free(); return; }
+      if (ev.target.id === 'pvGo') { const list = urls.filter((_, i) => keep[i]).map(y => y.f); closeSheet(); if (list.length > 1) toast(`⬆️ ${list.length} dosya gönderiliyor…`, 3000);
+        for (const f of list) { if (/^video\//.test(f.type)) await sendVideoFile(f); else if (f.type === 'image/gif') { try { await sendMsg({ type:'gif', gifUrl:await cloudUpload(f, 'image'), text:'' }); } catch(err) { if (!err.cancelled) toast('GIF yüklenemedi'); } } else if (/^image\//.test(f.type)) await sendImageFile(f); }
+        setTimeout(free, 60000); } };
+    $('#pvGo', b).textContent = `Gönder (${urls.length})`;
+  });
+}, true);
+// Kameradan çekilen video da önizlemeyle gitsin
+const _openCamera33 = openCamera;
+openCamera = function(cb, opt){ if (opt && opt.onVideo === sendVideoFile) opt = Object.assign({}, opt, { onVideo:f => previewVideo3(f) }); return _openCamera33(cb, opt); };
+function previewVideo3(f){ const u = URL.createObjectURL(f);
+  openSheet(`<h3>🎬 Video önizleme</h3><video src="${u}" controls playsinline style="width:100%;max-height:60vh;border-radius:14px;background:#000"></video><div class="row2" style="margin-top:10px"><button class="btn sec" id="pvNo">Sil</button><button class="btn pink" id="pvGo">Gönder</button></div>`, b => {
+    $('#pvNo', b).onclick = () => { closeSheet(); URL.revokeObjectURL(u); }; $('#pvGo', b).onclick = () => { closeSheet(); sendVideoFile(f); setTimeout(() => URL.revokeObjectURL(u), 60000); }; }); }
+// ---- Notlardaki şarkı Instagram gibi not balonunun içinde, tek satır ----
+const _renderNotes33 = renderNotes;
+renderNotes = function(){ _renderNotes33(); requestAnimationFrame(() => $$('#notesBar .note-item').forEach(it => { const sg = it.querySelector(':scope > .song-tag'), nb = it.querySelector('.note-bubble'); if (!sg || !nb) return;
+  if (nb.classList.contains('empty') || nb.classList.contains('ph')) { nb.textContent = ''; nb.classList.remove('empty', 'ph'); } nb.classList.add('has-song'); nb.prepend(sg); })); };
+// ---- Ana sayfa sadeleşmesi: Lilyum yazısının altındaki isim/şehir ve ☀️🌙 kaldırıldı; Özetlerimiz en altta ----
+(() => { const st = document.createElement('style'); st.textContent = '#hubWho{display:none!important}'; document.head.appendChild(st);
+  const rc = $('#recapCard'), sc = $('.hub-scroll'); if (rc && sc) { const fin = () => { const last = [...sc.children].filter(x => !x.classList.contains('g-sec') && !['secTogether', 'togetherGrid', 'secGames', 'gamesGrid'].includes(x.id)).pop(); if (last && last !== rc) last.after(rc); }; setTimeout(fin, 0); setTimeout(fin, 2500); } })();
+// ---- "Güneş & Ay Pusulası" yerine: haritada kuş bakışı aramızdaki çizgi ----
+let DMAP = null, DMAP_EL = null, DMAP_LAYERS = null, LF_P = null;
+let LF_FAIL = 0;
+function leaflet3(){ if (!window.L && Date.now() - LF_FAIL < 120000) return Promise.reject(new Error('harita')); return LF_P || (LF_P = new Promise((res, rej) => { if (window.L) return res(window.L); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'; l.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='; l.crossOrigin = 'anonymous'; document.head.appendChild(l);
+  const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'; s.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='; s.crossOrigin = 'anonymous'; s.onload = () => res(window.L); s.onerror = () => { LF_P = null; LF_FAIL = Date.now(); rej(new Error('harita')); }; document.head.appendChild(s); })); }
+const _renderDist33 = renderDist;
+renderDist = function(){ _renderDist33(); requestAnimationFrame(async () => {
+  const el = $('#distCard'); if (!el) return; const h = el.querySelector('.card-h span'); if (h) h.textContent = '🗺️ Aramızdaki Mesafe';
+  const sky = el.querySelector('.sky'); if (!sky) return;
+  sky.querySelectorAll('.orb-ic').forEach((o, i) => { o.innerHTML = avatar(i ? 'yagmur' : 'arda', 'sm'); }); sky.querySelectorAll('.orb b').forEach((b, i) => b.textContent = nameOf(i ? 'yagmur' : 'arda'));
+  const a = locOf('arda'), y = locOf('yagmur'); if (!a || !y || typeof a.lat !== 'number' || typeof y.lat !== 'number') return;
+  let L; try { L = await leaflet3(); } catch(e) { return; }
+  if (!DMAP_EL) { DMAP_EL = document.createElement('div'); DMAP_EL.className = 'dist-map'; }
+  const km = haversine(a, y), kmTxt = km < 1 ? Math.round(km * 1000) + ' m' : (km < 10 ? km.toFixed(1) : Math.round(km)) + ' km';
+  const wrap = document.createElement('div'); wrap.className = 'dist-wrap'; wrap.appendChild(DMAP_EL);
+  wrap.insertAdjacentHTML('beforeend', `<div class="dist-lbl"><span>${esc(nameOf('arda'))}</span><b>${kmTxt}</b><span>${esc(nameOf('yagmur'))}</span></div>`);
+  const cur = el.querySelector('.sky, .dist-wrap'); if (cur) cur.replaceWith(wrap);
+  if (!DMAP) { DMAP = L.map(DMAP_EL, { zoomControl:false, attributionControl:true, dragging:false, scrollWheelZoom:false, doubleClickZoom:false, touchZoom:false, boxZoom:false, keyboard:false, tap:false });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:12, attribution:'© OpenStreetMap' }).addTo(DMAP); DMAP_LAYERS = L.layerGroup().addTo(DMAP); }
+  DMAP_LAYERS.clearLayers();
+  const pin = u => L.divIcon({ className:'dm-pin', html:`<div>${avatar(u, 'sm')}</div>`, iconSize:[34, 34], iconAnchor:[17, 17] });
+  const A = [a.lat, a.lng], Y = [y.lat, y.lng];
+  L.polyline([A, Y], { color:'#ff5fa2', weight:3, dashArray:'7 8', opacity:.95 }).addTo(DMAP_LAYERS);
+  L.marker(A, { icon:pin('arda'), interactive:false }).addTo(DMAP_LAYERS); L.marker(Y, { icon:pin('yagmur'), interactive:false }).addTo(DMAP_LAYERS);
+  setTimeout(() => { DMAP.invalidateSize(); if (km < 0.3) DMAP.setView(A, 12); else DMAP.fitBounds([A, Y], { padding:[30, 30], maxZoom:12 }); }, 60);
+}); };
+// ☀️/🌙 kişi emojileri kaldırıldı (isimler yeterli)
+['arda', 'yagmur'].forEach(u => { if (USERS[u]) USERS[u].sky = ''; if (USERS_BASE[u]) USERS_BASE[u].sky = ''; });
+// ---- Tekrarlanan ayarlar kaldırıldı: profil fotoğrafı sadece Profili düzenle'de; şehir artık konumdan otomatik ----
+const _openSettings5 = openSettings;
+openSettings = function(){ _openSettings5(); const p = $('#sheet [data-s="profile"]'); if (p) p.remove(); const n = $('#sheet [data-s="names"]'); if (n) n.firstChild && (n.innerHTML = n.innerHTML.replace('İsimler ve şehirler', 'İsimler')); };
+
+// =========================================================
+//  3.3 — Alt menü: 2. sekme "Birlikte" (oyun dışı her şey), 4. sekme "Oyunlar" (Lilyumumuz yerine; tüm oyunlar kategorili)
+// =========================================================
+ICO.together = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 19.5 3.6 14.6a4.1 4.1 0 0 1 5.8-5.8l.6.6.6-.6a4.1 4.1 0 0 1 5.8 5.8z"/><path d="M15 6.5a3.4 3.4 0 0 1 5.4 4l-3.2 3.3"/><path d="M19 3v3M17.5 4.5h3"/></svg>';
+const PLAY_CATS = [
+  ['tanis', '💞', 'Tanışalım', [['game', 'quiz'], ['game', 'relquiz'], ['game', 'tod'], ['game', 'hangimiz'], ['game', 'bumu'], ['mod', 'g-emojifilm'], ['mod', 'g-aynikelime'], ['mod', 'g-sarkibil']]],
+  ['canli', '⚡', 'Canlı 2 Kişilik', [['mod', 'a-yaris', '🏁', 'Araba Yarışı', 'Canlı · aynı pist'], ['mod', 'a-halat', '🪢', 'Halat Çekme', 'Hızlı dokun'], ['mod', 'a-bomba', '💣', 'Bomba Pası', 'Elinde patlamasın'], ['mod', 'a-renkavi', '🎨', 'Renk Avı', 'Anlamına bak'], ['mod', 'a-refleks'], ['mod', 'a-pong'], ['mod', 'a-yilan2'], ['game', 'draw']]],
+  ['strateji', '♟️', 'Strateji', [['game', 'chess'], ['game', 'tavla'], ['game', 'c4'], ['game', 'bs'], ['game', 'mangala'], ['game', 'sos'], ['mod', 'g-dama'], ['mod', 'g-reversi'], ['mod', 'g-go'], ['mod', 'g-gomoku'], ['mod', 'g-dokuz'], ['mod', 'g-hex'], ['mod', 'g-kutu'], ['mod', 'g-superxox'], ['mod', 'g-mayin']]],
+  ['kart', '🃏', 'Kart & Zar', [['game', 'pisti'], ['mod', 'g-batak'], ['mod', 'g-kizkacirma'], ['mod', 'g-yirmibir'], ['mod', 'g-savas'], ['mod', 'g-renk'], ['mod', 'g-domino'], ['mod', 'g-zarpoker'], ['game', 'tkm'], ['game', 'mem']]],
+  ['kelime', '🔤', 'Kelime & Bilgi', [['mod', 'g-bilgi'], ['game', 'kelime'], ['game', 'word'], ['game', 'isim'], ['game', 'hang'], ['mod', 'g-kelimeavi'], ['mod', 'g-anagram'], ['mod', 'g-kelimekutu'], ['mod', 'g-tabu'], ['mod', 'g-baskent'], ['mod', 'g-bayrak'], ['mod', 'g-matdue']]],
+  ['bulmaca', '🧩', 'Bulmaca & Gizem', [['mod', 'g-gizem'], ['mod', 'g-gunluk'], ['mod', 'g-capraz'], ['game', 'sudoku'], ['game', 'sayi']]],
+  ['arcade', '🕹️', 'Arcade', [['mod', 'a-araba', '🏎️', 'Araba Yarışı', 'Şerit değiştir, kaç'], ['mod', 'a-blok'], ['mod', 'a-tugla'], ['mod', 'a-uzay'], ['mod', 'a-zipla'], ['mod', 'a-kule'], ['mod', 'a-kostebek'], ['mod', 'a-simon'], ['game', 'flappy'], ['game', 'snake'], ['game', 'g2048']]]];
+(() => {
+  const sc = $('.hub-scroll'); if (!sc) return;
+  sc.insertAdjacentHTML('beforeend', `<div id="playPane"><div class="pl-head"><b>Oyunlar</b><button class="mini-btn" id="plBoard">🏆 Skor tablomuz</button></div>
+    <label class="pl-search">🔍<input type="search" placeholder="Oyun ara" autocomplete="off"></label><div class="pl-cats"></div><div class="pl-grid"></div></div>`);
+  const pane = $('#playPane'); let cat = lsGet('dh_plcat', 'tanis') || 'tanis'; if (!PLAY_CATS.some(c => c[0] === cat)) cat = 'tanis';
+  const tileOf = it => { const [k, key, e, t, sub] = it;
+    if (k === 'game') { const o = $(`#gamesGrid [data-game="${key}"]`); if (!o) return ''; return `<button class="game-tile pl-t" data-pgame="${key}"><span class="gi">${o.querySelector('.gi') ? o.querySelector('.gi').innerHTML : '🎮'}</span><b>${esc((o.querySelector('b') || {}).textContent || key)}</b></button>`; }
+    const o = document.querySelector(`.hub-scroll [data-mod="${key}"]:not(.pl-t)`);
+    const em = e || (o && o.querySelector('.gi') ? o.querySelector('.gi').innerHTML : '🎮'), tt = t || (o && o.querySelector('b') ? o.querySelector('b').textContent : key);
+    return `<button class="game-tile pl-t" data-mod="${key}"><span class="gi">${em}</span><b>${esc(tt)}</b>${sub ? '' : ''}</button>`; };
+  const norm = x => (x || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const draw = () => { const q = norm($('.pl-search input', pane).value.trim());
+    $('.pl-cats', pane).innerHTML = PLAY_CATS.map(([id, e, t, L]) => `<button class="chip ${id === cat && !q ? 'on' : ''}" data-pc="${id}">${e} ${t} <small>${L.length}</small></button>`).join('');
+    const items = q ? PLAY_CATS.flatMap(c => c[3]) : PLAY_CATS.find(c => c[0] === cat)[3];
+    let html = items.map(tileOf).join(''); if (q) { const tmp = document.createElement('div'); tmp.innerHTML = html; html = [...tmp.children].filter(b => norm(b.textContent).includes(q)).map(b => b.outerHTML).join('') || '<p class="mut small">Bulunamadı</p>'; }
+    $('.pl-grid', pane).innerHTML = html; };
+  pane.addEventListener('click', e => { const c = e.target.closest('[data-pc]'); if (c) { cat = c.dataset.pc; lsSet('dh_plcat', cat); $('.pl-search input', pane).value = ''; draw(); return; }
+    const g = e.target.closest('[data-pgame]'); if (g) { const o = $(`#gamesGrid [data-game="${g.dataset.pgame}"]`); if (o) o.click(); return; }
+    if (e.target.closest('#plBoard')) { const o = $('#gamesGrid [data-game="board"]'); if (o) o.click(); } });
+  $('.pl-search input', pane).addEventListener('input', draw);
+  setTimeout(draw, 0);
+  // Alt menü: 2. sekme Birlikte, 4. sekme Oyunlar
+  const _rt = renderTabbar;
+  renderTabbar = function(){ _rt(); const tab = $('#hub').dataset.tab || 'home';
+    ['#tabbar', '#tabbar2'].forEach(sel => { const el = $(sel); if (!el) return;
+      const g = el.querySelector('[data-nv="games"]'); if (g) { g.innerHTML = ICO.together; g.setAttribute('aria-label', 'Birlikte'); g.classList.toggle('on', sel === '#tabbar' && tab === 'games'); }
+      const p = el.querySelector('[data-nv="plant"]'); if (p) { p.dataset.nv = 'play'; p.innerHTML = ICO.games; p.setAttribute('aria-label', 'Oyunlar'); }
+      const pl = el.querySelector('[data-nv="play"]'); if (pl) pl.classList.toggle('on', sel === '#tabbar' && tab === 'play'); }); };
+  const playNav = e => { const b = e.target.closest('[data-nv="play"]'); if (!b) return; e.stopImmediatePropagation(); if (!$('#hub').classList.contains('active')) goHub(); setHubTab('play'); draw(); };
+  ['#tabbar', '#tabbar2'].forEach(s => { const el = $(s); if (el) el.addEventListener('click', playNav, true); });
+  try { renderTabbar(); } catch(e) {}
+  window.GO_EXTRA = Object.assign(window.GO_EXTRA || {}, { games:() => { goHub(); setHubTab('play'); }, game:() => { goHub(); setHubTab('play'); } });
+})();
+// ---- Sadece İkimiz: büyük paket (12 yeni oyun) — eskilerin hepsi yerinde ----
+const _openPrivateMenu33 = openPrivateMenu;
+openPrivateMenu = function(){ _openPrivateMenu33(); if (!PRIVATE_OPEN) return;
+  loadMod('s-ikimiz').then(M => { const g = $('#pageBody .p-grid'); if (!g || g.dataset.more) return; g.dataset.more = '1';
+    g.insertAdjacentHTML('beforebegin', '<div class="section-title">🔥 Yeni: Cilveli Oyunlar</div><div class="p-grid" id="pGrid3">' + M.ITEMS.map(([k, e, t, s2]) => `<button class="p-tile" data-p3="${k}"><span class="gi">${e}</span><b>${esc(t)}</b><small>${esc(s2)}</small></button>`).join('') + '</div><div class="section-title">Klasikler</div>');
+    $('#pGrid3').onclick = e => { const t = e.target.closest('[data-p3]'); if (t) M.run(t.dataset.p3); }; }).catch(() => {}); };

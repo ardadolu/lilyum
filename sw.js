@@ -1,5 +1,5 @@
 // Lilyum – service worker (çevrimdışı açılış + kapalıyken bildirim + sürüm güncelleme)
-const VERSION = '3.2.0-t3';
+const VERSION = '3.3.0';
 const CACHE = 'lilyum-' + VERSION;
 const CDN_CACHE = 'lilyum-cdn-v1';
 const ASSETS = ['./', './index.html', './manifest.json', './css/app.css', './js/app.js', './js/boot.js',
@@ -24,12 +24,19 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.open(CDN_CACHE).then(c => c.match(req).then(hit => hit || fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; }))));
     return;
   }
+  // Yazı tipi ve harita kütüphanesi (sürümü sabit): önbellekten, arka planda tazele
+  if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com' || (u.hostname === 'cdn.jsdelivr.net' && /leaflet@1\.9\.4/.test(u.pathname))) {
+    e.respondWith(caches.open(CDN_CACHE).then(c => c.match(req).then(hit => { const net = fetch(req).then(r => { if (r.ok || r.type === 'opaque') c.put(req, r.clone()); return r; }).catch(() => hit); return hit || net; })));
+    return;
+  }
   if (u.origin !== location.origin) return; // Firebase / Cloudinary / diğer isteklere dokunulmaz
-  // Kendi dosyalarımız: önce ağ (her zaman en güncel), olmazsa önbellek
-  e.respondWith(
-    fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(req, cp)); } return r; })
-      .catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
-  );
+  // Kendi dosyalarımız: önce ağ (her zaman en güncel); ağ 3 sn içinde cevap vermezse ya da yoksa önbellek → yavaş internette de hızlı açılış
+  e.respondWith((async () => {
+    const net = fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(req, cp)); } return r; });
+    const cached = () => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('./index.html') : null));
+    const slow = new Promise(res => setTimeout(() => cached().then(r => r && res(r)), 3000));
+    try { return await Promise.race([net, slow]); } catch (err) { return (await cached()) || Response.error(); }
+  })());
 });
 
 // Uygulama kapalıyken gelen mesaj bildirimi → karşı tarafta "iletildi" (gri çift tik)
@@ -78,7 +85,7 @@ self.addEventListener('push', e => {
     renotify: true,
     icon: 'icons/icon-192.png?v=2',
     badge: 'icons/icon-192.png?v=2',
-    vibrate: tag === 'call' ? [400, 200, 400, 200, 400] : [100, 50, 100],
+    vibrate: tag === 'call' ? [400, 200, 400, 200, 400] : (Array.isArray(d.vib) && d.vib.length ? d.vib.slice(0, 20) : [100, 50, 100]),
     requireInteraction: tag === 'call',
     timestamp: Date.now(),
     data: { url: d.url || './', tag }

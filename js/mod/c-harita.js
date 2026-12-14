@@ -1,14 +1,14 @@
 // Ortak Haritamız (Leaflet + OpenStreetMap, anahtarsız): pin türleri, fotoğraf/not/tarih, yer arama (Nominatim). Ayrıca Bil Bakalım Neredeyim, Şehrimden Bir Şey ve Yolculuk Takibi bu haritayı kullanır.
 (() => {
   let LP = null;
-  const leaflet = () => LP || (LP = new Promise((res, rej) => { if (window.L) return res(window.L); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(l); const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'; s.onload = () => res(window.L); s.onerror = () => { LP = null; rej(new Error('Harita yüklenemedi')); }; document.head.appendChild(s); }));
+  const leaflet = () => LP || (LP = new Promise((res, rej) => { if (window.L) return res(window.L); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'; l.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='; l.crossOrigin = 'anonymous'; document.head.appendChild(l); const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'; s.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='; s.crossOrigin = 'anonymous'; s.onload = () => res(window.L); s.onerror = () => { LP = null; rej(new Error('Harita yüklenemedi')); }; document.head.appendChild(s); }));
   const TYPES = { gittik:['💖', 'Birlikte gittiğimiz'], gidecegiz:['⭐', 'Gitmek istediğimiz'], ozel:['🌸', 'Özel yer'], sehrim:['🏙️', 'Şehrimden'] };
   const mkMap = async (el, center = [39.2, 32.5], zoom = 5) => { const L = await leaflet(); const m = L.map(el, { zoomControl:true, attributionControl:true }).setView(center, zoom); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:18, attribution:'© OpenStreetMap' }).addTo(m); setTimeout(() => m.invalidateSize(), 200); return { L, m }; };
   const emoIcon = (L, e) => L.divIcon({ className:'mp-ic', html:`<span>${e}</span>`, iconSize:[34, 34], iconAnchor:[17, 30] });
   const search = async q => { const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=tr&q=${encodeURIComponent(q)}`); return r.json(); };
   function open(){
     openPage('🗺️ Haritamız', async (body, onClean) => {
-      body.innerHTML = `<div class="row2"><input id="mpQ" placeholder="Yer ara (ör. Galata Kulesi)"><button class="btn sec" id="mpGo">Ara</button></div><div id="mpR"></div><div class="mp" id="mp"></div><p class="mut small center" id="mpS">Haritaya uzun bas: yeni pin</p><div id="mpL"></div>`;
+      body.innerHTML = `<div class="row2"><input id="mpQ" placeholder="Yer ara (ör. Galata Kulesi)"><button class="btn sec" id="mpGo">Ara</button></div><div id="mpR"></div><div class="mapbox" id="mp"></div><p class="mut small center" id="mpS">Haritaya uzun bas: yeni pin</p><div id="mpL"></div>`;
       let map; try { map = await mkMap($('#mp', body)); } catch(e) { $('#mp', body).innerHTML = `<p class="mut center">${esc(e.message)}</p>`; return; }
       const { L, m } = map, ref = R('harita'), layer = L.layerGroup().addTo(m); let d = {};
       const addPin = (lat, lng, name) => openSheet(`<h3>📍 Yeni pin</h3><div class="stack"><input id="pnN" maxlength="50" placeholder="Yer adı" value="${esc(name || '')}"><div class="seg" id="pnT">${Object.entries(TYPES).map(([k, [e, t]], i) => `<button data-t="${k}" class="${i ? '' : 'on'}">${e} ${t}</button>`).join('')}</div><input type="date" id="pnD"><textarea id="pnNo" rows="2" maxlength="300" placeholder="Not"></textarea><label class="btn sec">🖼️ Fotoğraf ekle<input type="file" id="pnF" accept="image/*" hidden></label><button class="btn pink full" id="pnOk">Kaydet</button></div>`, s => {
@@ -34,7 +34,7 @@
         $('#nrF', body).onchange = async e => { const f = e.target.files[0]; if (!f) return; toast('Konum alınıyor…', 15000);
           navigator.geolocation.getCurrentPosition(async p => { toast('Yükleniyor…', 30000); try { const img = await cloudUpload(await shrinkImage(f)); await ref.push({ by:ME, img, loc:[p.coords.latitude, p.coords.longitude], ts:TS }); toast('✅ Gönderildi — konum gizli'); pushTo(PARTNER, { title:'📍 Neredeyim?', body:`${nameOf(ME)} bir fotoğraf gönderdi, nerede olduğunu bil bakalım`, tag:'cift', url:'./' }, { force:true }); } catch(err) { toast('Yüklenemedi'); } }, () => toast('Konum izni gerekli'), { enableHighAccuracy:true, timeout:15000 }); }; };
       body.onclick = async e => { const b = e.target.closest('[data-g]'); if (!b) return; const id = b.dataset.g, x = d[id];
-        openPage('🗺️ Tahmin et', async (b2) => { b2.innerHTML = '<p class="mut small center">Fotoğrafın çekildiği yere dokun</p><div class="mp" id="mp2"></div>'; const { L, m } = await mkMap($('#mp2', b2));
+        openPage('🗺️ Tahmin et', async (b2) => { b2.innerHTML = '<p class="mut small center">Fotoğrafın çekildiği yere dokun</p><div class="mapbox" id="mp2"></div>'; const { L, m } = await mkMap($('#mp2', b2));
           m.on('click', ev => { const km = haversine({ lat:ev.latlng.lat, lng:ev.latlng.lng }, { lat:x.loc[0], lng:x.loc[1] }), pts = Math.max(0, Math.round(5000 * Math.exp(-km / 300)));
             L.marker([ev.latlng.lat, ev.latlng.lng], { icon:emoIcon(L, '🎯') }).addTo(m); L.marker(x.loc, { icon:emoIcon(L, '📸') }).addTo(m); L.polyline([[ev.latlng.lat, ev.latlng.lng], x.loc], { color:'#ff6aa8' }).addTo(m); m.fitBounds([[ev.latlng.lat, ev.latlng.lng], x.loc], { padding:[40, 40] });
             ref.child(id + '/guess').set({ by:ME, lat:ev.latlng.lat, lng:ev.latlng.lng, km:Math.round(km * 100) / 100, pts, ts:TS }); toast(`🎯 ${km < 1 ? Math.round(km * 1000) + ' m' : Math.round(km) + ' km'} uzak — ${pts} puan`, 4000); m.off('click'); });
@@ -60,7 +60,7 @@
   // Yolculuk takibi: "Yola Çıktım" canlı konumunun üstüne ilerleme, kalan km, tahmini varış, harita çizgisi.
   function yolculuk(){
     openPage('🚗 Yolculuk Takibi', async (body, onClean) => {
-      body.innerHTML = '<div id="yk"></div><div class="mp" id="mp3"></div><p class="mut small center">Canlı konum ana sayfadaki "🚗 Yola Çıktım" ile başlar (aynen yerinde).</p>';
+      body.innerHTML = '<div id="yk"></div><div class="mapbox" id="mp3"></div><p class="mut small center">Canlı konum ana sayfadaki "🚗 Yola Çıktım" ile başlar (aynen yerinde).</p>';
       let map = null; try { map = await mkMap($('#mp3', body)); } catch(e) {}
       const ref = R('yolculuk'); let trip = {}, line = null, mk = null, tm = null;
       const draw = () => { const who = liveOf(PARTNER) ? PARTNER : liveOf(ME) ? ME : null, lv = who ? liveOf(who) : null, el = $('#yk', body);

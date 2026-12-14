@@ -7,7 +7,7 @@
     ['bitki', '🌸', 'Bahçıvanlar', 'Lilyum 500 XP', s => s.plant >= 500], ['hasat1', '🧺', 'İlk Hasat', 'Bahçeden ilk hasat', s => s.harv >= 1], ['hasat50', '🚜', 'Çiftçiler', '50 hasat', s => s.harv >= 50],
     ['pet', '🐾', 'Dost Sahibi', 'Evcil dost sahiplendiniz', s => s.pet >= 0], ['pet100', '🦴', 'Bakıcılar', '100 bakım', s => s.pet >= 100],
     ['ev10', '🏡', 'Yuva', 'Evimiz\'e 10 eşya', s => s.ev >= 10], ['damga5', '🛂', 'Gezginler', '5 keşif damgası', s => s.stamp >= 5], ['damga25', '🌍', 'Kaşifler', '25 keşif damgası', s => s.stamp >= 25],
-    ['gizem', '🕵️', 'Dedektifler', 'Bir gizem vakası çözdünüz', s => s.gizem >= 1], ['gizem4', '🔍', 'Sherlock & Watson', 'Tüm vakalar çözüldü', s => s.gizem >= 4],
+    ['gizem', '🕵️', 'Dedektifler', 'Bir gizem vakası çözdünüz', s => s.gizem >= 1], ['gizem4', '🔍', 'Sherlock & Watson', '4 vaka çözüldü', s => s.gizem >= 4],
     ['hikaye', '📸', 'Hikâyeciler', '50 hikâye', s => s.story >= 50], ['kutla', '🎉', 'Kutlamacılar', '5 kutlama kartı', s => s.kutla >= 5], ['gece', '🌙', 'Gece Kuşları', '10 gece mektubu okundu', s => s.gece >= 10],
     ['hediye', '🎁', 'Hediyeci', '5 hediye kutusu', s => s.hediye >= 5], ['sinav', '🍀', 'Uğur Böcekleri', '10 kez bol şans', s => s.luck >= 10], ['uyku', '😴', 'Uykucular', '30 gece kaydı', s => s.uyku >= 30]];
   const xpOf = s => Math.round(s.msg * 1 + s.days * 10 + s.wins * 25 + s.plant + s.harv * 15 + Math.max(0, s.pet) * 4 + s.ev * 10 + s.stamp * 40 + s.gizem * 60 + s.story * 8 + s.kutla * 30 + s.gece * 20 + s.hediye * 30 + s.luck * 10 + s.uyku * 3);

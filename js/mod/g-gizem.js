@@ -16,7 +16,31 @@
     { id:'tablo', t:'Kaybolan Tablo', e:'🖼️', intro:'Küçük bir galeriden gece değerli bir tablo kayboldu. Alarm çalmadı.',
       sus:[['Bekçi Rıza', '💂'], ['Ressam Melis', '👩‍🎨'], ['Müdür Okan', '👔'], ['Temizlikçi Sema', '🧹']],
       clues:['Alarm sadece şifreyle kapatılabiliyor.', 'Şifreyi müdür ve bekçi biliyor.', 'Bekçi Rıza gece 01.00\'de nöbet defterine imza atmış; o saatte alarm hâlâ açıktı.', 'Alarm 01.20\'de kapatılıp 01.35\'te yeniden açılmış.', 'Müdür Okan o gece "evdeydim" diyor ama arabası 01.10\'da galerinin otoparkına giriş yapmış.', 'Galerinin sigortası geçen ay iki katına çıkarılmış.'],
-      ans:2, sol:'Şifreyi bilen müdür Okan, sigortayı artırdıktan sonra alarmı kapatıp tabloyu kendisi aldı.' }];
+      ans:2, sol:'Şifreyi bilen müdür Okan, sigortayı artırdıktan sonra alarmı kapatıp tabloyu kendisi aldı.' },
+    { id:'kahve', t:'Zehirli Kahve Değil, Tuzlu Kahve', e:'☕', intro:'Ofiste patronun kahvesine şeker yerine tuz konmuş! Patron fena halde sinirli. Mutfağa sabah 4 kişi girdi.',
+      sus:[['Stajyer Efe', '🧑‍💻'], ['Muhasebeci Gül', '👩‍💼'], ['Güvenlik Ahmet', '💂'], ['Tasarımcı Defne', '👩‍🎨']],
+      clues:['Kahve 09.00\'da hazırlandı ve tepsiyle patrona 09.10\'da götürüldü.', 'Güvenlik Ahmet 08.30–09.30 arası giriş kapısında kamera kaydında.', 'Gül 09.05\'te mutfaktaydı ama şekerliği hiç açmadığını söylüyor; kendisi kahvesini sade içer.', 'Şekerlik ile tuzluk aynı model; tuzluğun kapağında renkli kalem izi var.', 'Defne o sabah masasında renkli kalemlerle çalışıyordu ve elleri boyalıydı.', 'Efe, patrona kahveyi götüren kişiydi ama tepsiyi Defne hazırlamıştı.'],
+      ans:3, sol:'Tuzluğun kapağındaki renkli kalem izi Defne\'nin boyalı ellerinden. Tepsiyi o hazırladı; Efe sadece götürdü. Bir şaka yapmak istemiş!' },
+    { id:'kedi', t:'Kayıp Kedi Pamuk', e:'🐈', intro:'Apartmanın sevimli kedisi Pamuk bir sabah ortadan kayboldu. Akşam bir dairede miyavladığı duyuldu.',
+      sus:[['3 numaradan Tülin', '👩‍🦳'], ['5 numaradan Kaan', '🧔'], ['Kapıcı Hasan', '🧹'], ['7 numaradan Ece', '👧']],
+      clues:['Pamuk en son sabah 08.00\'de merdivenlerde görüldü.', 'Kaan kedilere alerjisi olduğunu ve hep hapşırdığını söylüyor.', 'Kapıcı Hasan bütün gün bahçede çalıştı, Pamuk bahçeye hiç çıkmadı.', 'Tülin\'in kapısının önünde kedi maması paketi çöpe atılmış.', 'Ece annesine "bir kedimiz olsa" diye yalvarıyormuş; odasından sabah tırmalama sesi gelmiş.', 'Tülin\'in kızı yurtdışında, mama torbası kızının eski kedisinden kalmış ve tarihi geçmiş.'],
+      ans:3, sol:'Ece Pamuk\'u odasına saklamış; tırmalama sesi oradan geliyordu. Tülin\'in mama paketi eski ve tarihi geçmişti, ipucu değildi.' },
+    { id:'mektup', t:'İmzasız Aşk Mektubu', e:'💌', intro:'Ofiste Selin\'in masasına imzasız bir aşk mektubu bırakılmış. Kimin yazdığını bulun!',
+      sus:[['Mert', '👨‍💼'], ['Burak', '🧑‍🔧'], ['Can', '👨‍🏫'], ['Ozan', '👨‍🍳']],
+      clues:['Mektup yeşil mürekkeple yazılmış.', 'Mektupta "salı günü öğle yemeğinde gülüşün" deniyor.', 'Salı günü öğle yemeğinde Selin\'le aynı masada Mert, Can ve Ozan vardı.', 'Ofiste yeşil kalemi sadece öğretmen olan Can ve aşçı Ozan kullanıyor.', 'Ozan salı günü mutfakta çalıştığı için masaya oturmadı, sadece servis yaptı.', 'Mektupta "kelimelerin doğru yazımı kadar sen de güzelsin" cümlesi var.'],
+      ans:2, sol:'Yeşil kalem kullanan ve salı masada oturan tek kişi Can. Yazım vurgusu da öğretmen olduğunu ele veriyor.' },
+    { id:'bisiklet', t:'Çalınan Bisiklet', e:'🚲', intro:'Okul bahçesindeki kırmızı bisiklet teneffüste kayboldu. Bahçede 4 öğrenci vardı.',
+      sus:[['Ayşe', '👧'], ['Kerem', '👦'], ['Zeynep', '🧒'], ['Mert', '🧑']],
+      clues:['Bisiklet zinciri kesilmeden, şifreli kilidi açılarak alındı.', 'Kilidin şifresi sahibinin doğum tarihiydi: 1204.', 'Kerem ve Zeynep teneffüste basketbol oynuyordu, öğretmen gördü.', 'Ayşe bisikletin sahibiyle aynı gün doğduğunu her yerde anlatıyor.', 'Mert\'in pantolonunda zincir yağı lekesi var ama o sabah kendi bisikletini tamir ettiğini söylüyor; tamirci bunu doğruladı.', 'Ayşe teneffüs bitince geç geldi, nefes nefeseydi.'],
+      ans:0, sol:'Doğum günleri aynı olan Ayşe şifreyi (1204) biliyordu; zincir kesilmemişti. Teneffüs sonu nefes nefese gelmesi de bisikletle gittiğini gösteriyor.' },
+    { id:'yildonumu', t:'Yıl Dönümü Sürprizi', e:'🎈', intro:'Bir çiftin yıl dönümü sürprizi önceden duyuldu ve sürpriz bozuldu! Sürprizi 4 arkadaş biliyordu.',
+      sus:[['Deniz', '🧑‍🦱'], ['Elif', '👩'], ['Arda (arkadaş)', '🧑'], ['Naz', '👩‍🦰']],
+      clues:['Sürpriz cumartesi akşamı yapılacaktı ve sadece bir mesaj grubunda konuşuldu.', 'Bozulduğu gün, çift bir sesli mesaj dinlemişti.', 'Deniz sesli mesaj göndermez, hep yazar.', 'Elif o gün telefonunu kaybetmişti, akşama kadar bulamadı.', 'Naz\'ın sesli mesajı yanlışlıkla çiftin olduğu gruba gitti; içinde "cumartesi balonlar hazır" diyordu.', 'Arda arkadaş grubunu sessize almıştı ve mesajları görmemişti.'],
+      ans:3, sol:'Naz sesli mesajı yanlış gruba gönderdi. Kötü niyet yok — sadece büyük bir kaza! 🎈' },
+    { id:'kar', t:'Kardan Adamın Havucu', e:'⛄', intro:'Bahçedeki kardan adamın havuç burnu sabah kaybolmuş! Ama karda bazı izler var.',
+      sus:[['Komşu çocuğu Ali', '🧒'], ['Tavşan', '🐇'], ['Kar küreyen Ömer amca', '👴'], ['Kuzen Elif', '👧']],
+      clues:['Gece kar yağmadı; izler bozulmadan duruyor.', 'Kardan adamın etrafında küçük, ikili ikili zıplayan izler var.', 'Ali\'nin botlarının izi bahçe kapısına kadar gelip geri dönüyor.', 'Ömer amca sadece kaldırımı kürüyor, bahçeye girmiyor.', 'Elif bütün gece uyuyordu ve kardan adamı yapan oydu.', 'Çitin altında küçük bir delik ve yanında havuç kırıntıları var.'],
+      ans:1, sol:'İkili ikili zıplayan izler ve çitin altındaki havuç kırıntıları: suçlu aç bir tavşan! 🐇🥕' }];
   function open(){
     openPage('🕵️ Gizem Dosyaları', (body, onClean) => {
       const ref = R('gizem'); let d = {}, cur = null;
