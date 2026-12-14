@@ -1,8 +1,8 @@
 // Lilyum – service worker (çevrimdışı açılış + kapalıyken bildirim + sürüm güncelleme)
-const VERSION = '3.3.1';
+const VERSION = '3.4.0';
 const CACHE = 'lilyum-' + VERSION;
 const CDN_CACHE = 'lilyum-cdn-v1';
-const ASSETS = ['./', './index.html', './manifest.json', './css/app.css', './js/app.js', './js/boot.js',
+const ASSETS = ['./', './index.html', './manifest.json', './css/app.css', './js/app.js', './js/icerik.js', './js/boot.js',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 // /test/ altında çalışıyorsa test odası kullanılır
 const TEST = /\/test\/$/.test(new URL(self.registration.scope).pathname);
