@@ -1732,3 +1732,18 @@ html.app-full .topbar{background:transparent}
 #hub#hub[data-tab="games"] .hub-scroll>.bc-hid{display:none!important}
 #hub#hub[data-tab="games"] .hub-scroll>.section-title.bc-title{display:none!important}
 #hub[data-tab="games"] .hub-scroll>.coll-hid:not(.bc-hid){display:grid!important}
+
+/* ---- 3.6.2: 4 kaynaklı çalma listesi ---- */
+.pl-host{display:none;margin-bottom:10px}
+.pl-host.on{display:block}
+.pl-yt{position:relative;aspect-ratio:16/9;background:#111;border-radius:14px;overflow:hidden;max-width:420px;margin:0 auto}
+.pl-yt iframe,.pl-ytin{position:absolute;inset:0;width:100%;height:100%;border:0}
+.pl-sc iframe{width:100%;height:120px;border:0;border-radius:12px;display:block}
+.pl-now{display:flex;align-items:center;gap:6px;padding:8px 10px;margin-bottom:10px;border-radius:14px;background:var(--s2)}
+.pl-nt{flex:1;min-width:0;display:flex;flex-direction:column}
+.pl-nt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-seg{display:flex;gap:6px;margin:4px 0 8px}
+.pl-seg button{flex:1;padding:8px 6px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:13px}
+.pl-seg button.on{background:var(--s2);border-color:currentColor;font-weight:600}
+.sg-r.pl-cur{background:var(--s2);border-radius:10px}
+a.mini-btn.pl-sp{text-decoration:none;display:inline-grid;place-items:center}

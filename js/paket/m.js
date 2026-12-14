@@ -11,19 +11,167 @@
   const bindPlay = el => { $$('[data-pv]', el).forEach(b => b.onclick = () => b.dataset.pv && musToggle(b.dataset.mus, b.dataset.pv)); musSync(); };
   const searchBox = (el, onPick, ph = 'Şarkı ya da sanatçı ara') => { el.innerHTML = `<div class="row2"><input class="sgQ" placeholder="${ph}"><button class="btn sec sgGo">Ara</button></div><div class="sgR"></div>`; const go = async () => { const q = $('.sgQ', el).value.trim(); if (!q) return; const r = $('.sgR', el); r.innerHTML = '<p class="mut small">Aranıyor…</p>'; try { const L = (await pick(q)).slice(0, 8); r.innerHTML = L.map((s, i) => `<button class="pe-r" data-si="${i}">${s.art ? `<img src="${esc(s.art)}" alt="">` : ''}<span><b>${esc(s.t)}</b><br><small class="mut">${esc(s.a)}</small></span></button>`).join('') || '<p class="mut small">Sonuç yok</p>'; r.onclick = e => { const b = e.target.closest('[data-si]'); if (b) { onPick(L[+b.dataset.si]); r.innerHTML = ''; $('.sgQ', el).value = ''; } }; } catch(e) { r.innerHTML = '<p class="mut small">Arama yapılamadı</p>'; } }; $('.sgGo', el).onclick = go; $('.sgQ', el).onkeydown = e => { if (e.key === 'Enter') go(); }; };
   const page = (title, fn, key) => openPage(title, (body, onClean) => { const ref = M(key); let d = {}; const api = { body, ref, get d(){ return d; } }; const cb = ref.on('value', s => { d = s.val() || {}; if (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('sgQ')) return; fn(api); bindPlay(body); }); onClean(() => { ref.off('value', cb); }); });
-  function liste(){ page('🎶 Ortak Çalma Listesi', ({ body, ref, d }) => { const L = Object.entries(d.items || {}).sort((a, b) => a[1].ts - b[1].ts);
-    body.innerHTML = '<div id="sgS"></div>' + (L.length ? `<button class="btn pink full" id="plAll" style="margin:8px 0">▶ Hepsini sırayla çal</button>` : '') + L.map(([id, s]) => songRow(s, `<small class="mut">${esc(nameOf(s.by))}</small><button class="mini-btn" data-rm="${esc(id)}">✕</button>`, 'pl-' + id)).join('');
-    searchBox($('#sgS', body), s => ref.child('items').push(Object.assign({ by:ME, ts:TS }, s)));
-    body.onclick = e => { const rm = e.target.closest('[data-rm]'); if (rm) ref.child('items/' + rm.dataset.rm).remove(); if (e.target.closest('#plAll')) { let i = 0; const au = MUS.audio, nx = () => { if (i >= L.length) { au.onended = null; return; } musToggle('pl-' + L[i][0], L[i][1].p); i++; }; au.onended = nx; nx(); } }; }, 'liste'); }
-  function radyo(){ openPage('📻 Bizim Radyomuz', (body, onClean) => { const au = new Audio(); let L = [], tm = null, curI = -1, on = false;
-    const ref = M('liste/items'), cb = ref.on('value', s => { L = Object.values(s.val() || {}).filter(x => x.p).sort((a, b) => a.ts - b.ts); draw(); });
-    const draw = () => { if (!L.length) { body.innerHTML = '<p class="mut center">Radyo ortak çalma listesindeki şarkıları çalar. Önce listeye şarkı ekleyin.</p><button class="btn pink full" data-mod="m-muzik:liste">🎶 Çalma listesine git</button>'; return; }
-      const slot = 30000, t = snow(), i = Math.floor(t / slot) % L.length, s = L[i];
-      body.innerHTML = `<div class="radio"><div class="rd-disc ${on ? 'spin' : ''}">${s.art ? `<img src="${esc(s.art)}" alt="">` : '📻'}</div><b>${esc(s.t)}</b><small class="mut">${esc(s.a)}</small><button class="btn pink" id="rdOn">${on ? '⏸ Radyoyu kapat' : '▶ Radyoyu aç'}</button><p class="mut small center">İkiniz de açınca aynı anda aynı şarkıyı, aynı saniyede dinlersiniz.</p></div>
-        <div class="section-title" style="padding:10px 2px 6px">Sıradakiler</div>${[1, 2, 3].map(k => L[(i + k) % L.length]).map(x => `<p class="small">🎵 ${esc(x.t)} · <span class="mut">${esc(x.a)}</span></p>`).join('')}`;
-      $('#rdOn', body).onclick = () => { on = !on; if (on) { curI = -1; tune(); pushTo(PARTNER, { title:'📻 Bizim Radyomuz', body:`${nameOf(ME)} radyoyu açtı, sen de dinle`, tag:'muzik', url:'./' }); } else au.pause(); draw(); }; };
-    const tune = () => { if (!on || !L.length) return; const slot = 30000, t = snow(), i = Math.floor(t / slot) % L.length, off = (t % slot) / 1000; if (i !== curI) { curI = i; au.src = L[i].p; au.onloadedmetadata = () => { au.currentTime = Math.min(off, (au.duration || 30) - .5); au.play().catch(() => {}); }; draw(); } };
-    tm = setInterval(tune, 1000); onClean(() => { clearInterval(tm); au.pause(); ref.off('value', cb); }); }); }
+  // ---- 3.6.2: Ortak Çalma Listesi + Bizim Radyomuz — 4 kaynak: iTunes (30 sn önizleme), YouTube, SoundCloud, Spotify linki ----
+  // Eski kayıtlar ({t,a,p,art}) iTunes şarkısı sayılır ve aynen çalışır. Yeni alanlar: src ('it'|'yt'|'sc'|'sp'), yt (video kimliği), sc (SoundCloud adresi), sp (Spotify adresi), d (süre, sn).
+  // Spotify şarkıyı tam çalmayı yalnız kendi girişli hesabına izin verir; bu yüzden Spotify linkindeki şarkı YouTube'da bulunup oradan tam çalınır.
+  const SRC_IC = { it:'🍎', yt:'▶️', sc:'☁️', sp:'🟢' }, SRC_NM = { it:'iTunes · 30 sn', yt:'YouTube', sc:'SoundCloud', sp:'Spotify → YouTube' };
+  const srcOf = s => (s && s.src) || (s && s.p ? 'it' : 'yt');
+  const durOf = s => srcOf(s) === 'it' ? 30 : (+s.d > 0 ? +s.d : 210);
+  const playable = s => { const k = srcOf(s); return k === 'it' ? !!s.p : k === 'sc' ? !!s.sc : !!s.yt; };
+  let SC_API = null;
+  const loadSC = () => SC_API || (SC_API = new Promise(res => { if (window.SC && window.SC.Widget) return res(true); const s = document.createElement('script'); s.src = 'https://w.soundcloud.com/player/api.js'; s.onload = () => res(!!(window.SC && window.SC.Widget)); s.onerror = () => { SC_API = null; res(false); }; document.head.appendChild(s); }));
+  const isUrl = x => /^https?:\/\//i.test(x) || /^(www\.|m\.)?(youtube\.com|youtu\.be|open\.spotify\.com|spotify\.link|soundcloud\.com|on\.soundcloud\.com)\//i.test(x);
+  const firstUrl = x => { const m = String(x || '').match(/https?:\/\/[^\s<>"']+/i); return m ? m[0] : ''; };
+  // Tek çalar: kaynağa göre YouTube oynatıcısı, SoundCloud çubuğu ya da ses dosyası. Biri çalarken diğerleri durur.
+  function mkPlayer(host, ev){
+    host.innerHTML = '<div class="pl-yt" hidden><div class="pl-ytin"></div></div><div class="pl-sc" hidden></div>';
+    const ytBox = host.querySelector('.pl-yt'), scBox = host.querySelector('.pl-sc'), au = new Audio();
+    let yt = null, ytOk = false, ytPend = null, sc = null, scFrame = null, cur = null, alive = true, tok = 0;
+    au.addEventListener('ended', () => cur && cur.k === 'it' && ev.end());
+    au.addEventListener('error', () => cur && cur.k === 'it' && au.src && ev.fail());
+    const stopAll = except => { if (except !== 'it') try { au.pause(); } catch(e) {} if (except !== 'yt' && yt && ytOk) try { yt.pauseVideo(); } catch(e) {} if (except !== 'sc' && sc) try { sc.pause(); } catch(e) {} };
+    const show = k => { ytBox.hidden = k !== 'yt'; scBox.hidden = k !== 'sc'; host.classList.toggle('on', k === 'yt' || k === 'sc'); };
+    async function play(s, off = 0){
+      const k = srcOf(s), my = ++tok; off = Math.max(0, +off || 0); cur = { k, s }; stopAll(k === 'sp' ? 'yt' : k);
+      try { if (MUS.audio && !MUS.audio.paused) { MUS.audio.pause(); MUS.key = null; musSync(); } } catch(e) {}
+      if (k === 'it') { show('it'); au.src = s.p; au.onloadedmetadata = () => { if (my === tok) { try { au.currentTime = Math.min(off, (au.duration || 30) - .5); } catch(e) {} } }; au.play().catch(() => ev.blocked && ev.blocked()); return; }
+      if (k === 'sc') {
+        show('sc'); if (!(await loadSC())) { toast('SoundCloud çalar yüklenemedi'); ev.fail(); return; } if (my !== tok || !alive) return;
+        const opts = { auto_play:true, visual:false, show_comments:false, hide_related:true, show_teaser:false, show_user:true, buying:false, sharing:false, download:false };
+        const after = () => { if (my !== tok) return; if (off > 1) try { sc.seekTo(off * 1000); } catch(e) {} try { sc.getDuration(ms => ms > 0 && ev.dur && ev.dur(s, ms / 1000)); } catch(e) {} };
+        if (!sc) {
+          scFrame = document.createElement('iframe'); scFrame.allow = 'autoplay; encrypted-media'; scFrame.title = 'SoundCloud';
+          scFrame.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(s.sc) + '&' + Object.entries(opts).map(([a, b]) => a + '=' + b).join('&');
+          scBox.appendChild(scFrame); sc = window.SC.Widget(scFrame); const E = window.SC.Widget.Events;
+          sc.bind(E.READY, () => { try { sc.play(); } catch(e) {} after(); });
+          sc.bind(E.FINISH, () => { if (cur && cur.k === 'sc') { cur.scOn = false; ev.end(); } });
+          sc.bind(E.PLAY, () => { if (cur && cur.k === 'sc') cur.scOn = true; }); sc.bind(E.PAUSE, () => { if (cur && cur.k === 'sc') cur.scOn = false; });
+          sc.bind(E.ERROR, () => cur && cur.k === 'sc' && ev.fail());
+        } else sc.load(s.sc, Object.assign({}, opts, { callback:after }));
+        return;
+      }
+      // yt ve sp (Spotify linkinin YouTube karşılığı)
+      show('yt'); if (!s.yt) { ev.fail(); return; }
+      if (!(await loadYT())) { toast('YouTube çalar yüklenemedi'); ev.fail(); return; } if (my !== tok || !alive) return;
+      if (!yt) {
+        ytPend = { id:s.yt, off };
+        yt = new YT.Player(ytBox.querySelector('.pl-ytin'), { width:'100%', height:'100%', videoId:s.yt, playerVars:{ autoplay:1, playsinline:1, rel:0, modestbranding:1, start:Math.floor(off) },
+          events:{ onReady:e => { ytOk = true; const pd = ytPend; ytPend = null; try { if (pd && pd.changed) e.target.loadVideoById({ videoId:pd.id, startSeconds:Math.floor(pd.off) }); else e.target.playVideo(); } catch(x) {} },
+            onStateChange:e => { if (!cur || (cur.k !== 'yt' && cur.k !== 'sp')) return; if (e.data === 0) ev.end(); if (e.data === 1) { const d = yt.getDuration && yt.getDuration(); if (d > 0 && ev.dur) ev.dur(cur.s, d); } },
+            onError:() => { if (cur && (cur.k === 'yt' || cur.k === 'sp')) ev.fail(); } } });
+      } else if (ytOk) yt.loadVideoById({ videoId:s.yt, startSeconds:Math.floor(off) });
+      else ytPend = { id:s.yt, off, changed:true };
+    }
+    const pause = () => { stopAll(); };
+    const resume = () => { if (!cur) return; const k = cur.k; if (k === 'it') au.play().catch(() => {}); else if (k === 'sc' && sc) sc.play(); else if (yt && ytOk) yt.playVideo(); };
+    const isPlaying = () => { if (!cur) return false; const k = cur.k; if (k === 'it') return !au.paused; if (k === 'sc') return cur.scOn !== false; try { return yt && ytOk && yt.getPlayerState() === 1; } catch(e) { return false; } };
+    const destroy = () => { alive = false; tok++; stopAll(); try { yt && yt.destroy(); } catch(e) {} au.src = ''; host.innerHTML = ''; };
+    return { play, pause, resume, isPlaying, destroy, get cur(){ return cur; } };
+  }
+  // Link ya da yazıdan çalma listesi kaydı üret
+  async function itemFromUrl(url){
+    if (/(^|[\/.])soundcloud\.com\//i.test(url)) {
+      let j = {}; try { j = await (await fetch('https://noembed.com/embed?url=' + encodeURIComponent(url))).json(); } catch(e) {}
+      const t = String(j.title || '').replace(/\s+by\s+[^]*$/i, '') || 'SoundCloud şarkısı';
+      return { src:'sc', sc:url.split('#')[0], t, a:j.author_name || '', art:j.thumbnail_url || null };
+    }
+    if (/open\.spotify\.com\/(intl-[a-z]+\/)?(track|episode)\//i.test(url) || /spotify\.link\//i.test(url) || /spoti\.fi\//i.test(url)) {
+      toast('🟢 Spotify şarkısı okunuyor…', 6000);
+      let t = '', a = '', art = null;
+      try { const o = await workerCall('/og', { url }); if (o && o.ok) { t = o.title || ''; art = o.image || null; let d = String(o.desc || '').replace(/^Listen to .*? on Spotify\.?\s*/i, '').replace(/^.*?Spotify'da dinle\.?\s*/i, ''); const ps = d.split(/\s+·\s+/).map(x => x.trim()).filter(Boolean); a = ps[0] && ps[0] !== t ? ps[0] : (ps[1] || ''); if (/^(song|şarkı)$/i.test(a)) a = ps[1] || ''; } } catch(e) {}
+      if (!t) { try { const j = await (await fetch('https://noembed.com/embed?url=' + encodeURIComponent(url))).json(); t = j.title || ''; art = art || j.thumbnail_url || null; } catch(e) {} }
+      if (!t) { toast('Bu Spotify linkinden şarkı adı okunamadı', 4000); return null; }
+      let yt = null; try { const j = await workerCall('/yt', { q:(t + ' ' + a).trim() }); const it = j && j.items && j.items[0]; if (it && it.id) yt = it.id; else if (j && j.limit) toast("Bugünkü YouTube arama sınırı doldu; şarkı listeye eklendi ama yarın çalınabilir hâle gelir", 5000); } catch(e) {}
+      return { src:'sp', sp:url, yt, t:t.slice(0, 160), a:a.slice(0, 100), art };
+    }
+    const id = /youtu\.?be/i.test(url) ? ytId(url) : null;
+    if (id) { const t = await ytTitle(id); return { src:'yt', yt:id, t:t || 'YouTube şarkısı', a:'', art:`https://i.ytimg.com/vi/${id}/mqdefault.jpg` }; }
+    const vid = await resolveToYt(url); if (!vid) return null;
+    const t = await ytTitle(vid); return { src:'yt', yt:vid, t:t || 'YouTube şarkısı', a:'', art:`https://i.ytimg.com/vi/${vid}/mqdefault.jpg` };
+  }
+  function liste(pre){ if (typeof pre !== 'string') pre = ''; openPage('🎶 Ortak Çalma Listesi', (body, onClean) => {
+    const ref = M('liste'); let L = [], mode = 'yt', seq = false;
+    try { mode = localStorage.getItem('dh_pl_mode') || 'yt'; } catch(e) {}
+    body.innerHTML = `<div class="pl-host" id="plHost"></div><div class="pl-now" id="plNow" hidden></div>
+      <div class="pl-seg" id="plSeg"><button data-m="yt">▶️ YouTube</button><button data-m="it">🍎 iTunes · 30 sn</button></div>
+      <div class="row2"><input id="plQ" placeholder="Şarkı ara ya da link yapıştır" autocomplete="off" autocapitalize="none"><button class="btn sec" id="plGo">Ekle</button></div>
+      <div id="plR"></div>
+      <p class="mut small" style="margin:4px 2px 8px">Link yapıştırabilirsin: YouTube, SoundCloud ya da Spotify. Spotify şarkıları YouTube'da bulunup tam çalar. YouTube araması günde 90 ile sınırlı (Birlikte İzle ile ortak); YouTube ve SoundCloud linki sınırı harcamaz.</p>
+      <div id="plAllW"></div><div id="plList"></div>`;
+    const host = $('#plHost', body), now_ = $('#plNow', body), list = $('#plList', body), R_ = $('#plR', body), Q = $('#plQ', body);
+    const idxOf = id => L.findIndex(x => x[0] === id);
+    let curId = null;
+    const P = mkPlayer(host, {
+      end:() => { if (!seq) { curId = null; draw(); return; } next(); },
+      fail:() => { const it = L[idxOf(curId)]; toast(it && srcOf(it[1]) === 'sp' && !it[1].yt ? 'Bu Spotify şarkısının YouTube karşılığı yok; "Spotify\'da aç"ı kullan' : 'Bu şarkı burada çalınamadı, sıradakine geçiyorum', 3500); if (seq) setTimeout(next, 800); else { curId = null; draw(); } },
+      dur:(s, d) => { const it = L.find(x => x[1] === s) || L[idxOf(curId)]; if (it && srcOf(it[1]) !== 'it' && !(+it[1].d > 0)) ref.child('items/' + it[0] + '/d').set(Math.round(d)).catch(() => {}); },
+      blocked:() => toast('Çalmak için ▶ düğmesine bir kez dokun')
+    });
+    onClean(() => P.destroy());
+    const playAt = (i, keepSeq) => { const it = L[i]; if (!it) { curId = null; seq = false; draw(); return; } if (!playable(it[1])) { if (keepSeq) return playAt(i + 1, true); toast('Bu şarkı çalınamıyor'); return; } curId = it[0]; P.play(it[1]); draw(); };
+    const next = () => { const i = idxOf(curId); playAt(i + 1, true); };
+    const prev = () => { const i = idxOf(curId); if (i > 0) playAt(i - 1, true); };
+    const segDraw = () => $$('#plSeg button', body).forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+    segDraw();
+    $('#plSeg', body).onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; try { localStorage.setItem('dh_pl_mode', mode); } catch(x) {} segDraw(); R_.innerHTML = ''; };
+    const add = it => { if (!it) return; ref.child('items').push(Object.assign({ by:ME, ts:TS }, it)).then(() => toast(`${SRC_IC[it.src] || '🎵'} Listeye eklendi`)); };
+    let busy = false;
+    const go = async () => {
+      const raw = Q.value.trim(); if (!raw || busy) return; busy = true; $('#plGo', body).disabled = true;
+      try {
+        const u = firstUrl(raw) || (isUrl(raw) ? 'https://' + raw.replace(/^https?:\/\//i, '') : '');
+        if (u) { R_.innerHTML = '<p class="mut small">Bağlantı okunuyor…</p>'; const it = await itemFromUrl(u); R_.innerHTML = ''; if (it) { add(it); Q.value = ''; } return; }
+        R_.innerHTML = '<p class="mut small">Aranıyor…</p>';
+        let res = [];
+        if (mode === 'it') res = (await pick(raw)).slice(0, 8).map(s => Object.assign({ src:'it' }, s));
+        else { const j = await workerCall('/yt', { q:raw }); if (j && j.limit) { R_.innerHTML = '<p class="mut small">Bugünkü YouTube arama sınırı doldu. YouTube linki yapıştırabilir ya da iTunes\'tan arayabilirsin.</p>'; return; } if (j && j.ok === false) throw new Error(j.error || 'arama hatası'); res = ((j && j.items) || []).map(x => ({ src:'yt', yt:x.id, t:x.title, a:x.ch || '', art:`https://i.ytimg.com/vi/${x.id}/mqdefault.jpg` })); }
+        R_.innerHTML = res.map((s, i) => `<button class="pe-r" data-si="${i}">${s.art ? `<img src="${esc(s.art)}" alt="">` : ''}<span><b>${esc(s.t)}</b><br><small class="mut">${SRC_IC[s.src]} ${esc(s.a)}</small></span></button>`).join('') || '<p class="mut small">Sonuç yok</p>';
+        R_.onclick = e => { const b = e.target.closest('[data-si]'); if (b) { add(res[+b.dataset.si]); R_.innerHTML = ''; Q.value = ''; } };
+      } catch(e) { R_.innerHTML = `<p class="mut small">Arama yapılamadı: ${esc(e.message || e)}</p>`; }
+      finally { busy = false; const g = $('#plGo', body); if (g) g.disabled = false; }
+    };
+    $('#plGo', body).onclick = go; Q.onkeydown = e => { if (e.key === 'Enter') go(); };
+    if (pre) { Q.value = pre; setTimeout(go, 300); }
+    const draw = () => {
+      const on = curId && P.isPlaying(), cur = L[idxOf(curId)];
+      now_.hidden = !cur;
+      if (cur) now_.innerHTML = `<span class="pl-nt"><small class="mut">${SRC_IC[srcOf(cur[1])]} Çalıyor</small><b>${esc(cur[1].t)}</b></span><button class="mini-btn" data-c="prev">⏮</button><button class="mini-btn" data-c="tog">${on ? '❚❚' : '▶'}</button><button class="mini-btn" data-c="next">⏭</button><button class="mini-btn" data-c="stop">⏹</button>`;
+      $('#plAllW', body).innerHTML = L.length ? `<button class="btn pink full" id="plAll" style="margin:8px 0">▶ Hepsini sırayla çal</button>` : '';
+      list.innerHTML = L.length ? L.map(([id, s]) => { const k = srcOf(s), me = id === curId;
+        return `<div class="sg-r ${me ? 'pl-cur' : ''}">${s.art ? `<img src="${esc(s.art)}" alt="" loading="lazy">` : '<span class="sg-n">🎵</span>'}<span><b>${esc(s.t)}</b><small class="mut">${SRC_IC[k]} ${esc(s.a || SRC_NM[k])} · ${esc(nameOf(s.by))}</small></span>${k === 'sp' && s.sp ? `<a class="mini-btn pl-sp" href="${esc(s.sp)}" target="_blank" rel="noopener" title="Spotify'da aç">🟢</a>` : ''}<button class="mini-btn" data-pl="${esc(id)}"><span class="mp">${me && on ? '❚❚' : '▶'}</span></button><button class="mini-btn" data-rm="${esc(id)}">✕</button></div>`; }).join('')
+        : '<p class="mut center" style="padding:20px 0">Liste boş. Yukarıdan ilk şarkıyı ekleyin 🎶</p>';
+    };
+    body.addEventListener('click', e => {
+      const rm = e.target.closest('[data-rm]'); if (rm) { if (rm.dataset.rm === curId) { P.pause(); curId = null; } ref.child('items/' + rm.dataset.rm).remove(); return; }
+      const pl = e.target.closest('[data-pl]'); if (pl) { const id = pl.dataset.pl; if (id === curId) { if (P.isPlaying()) P.pause(); else P.resume(); setTimeout(draw, 250); } else { seq = true; playAt(idxOf(id)); } return; }
+      if (e.target.closest('#plAll')) { seq = true; playAt(0, true); return; }
+      const c = e.target.closest('[data-c]'); if (!c) return; const k = c.dataset.c;
+      if (k === 'tog') { if (P.isPlaying()) P.pause(); else P.resume(); setTimeout(draw, 250); }
+      else if (k === 'next') next(); else if (k === 'prev') prev();
+      else if (k === 'stop') { P.pause(); curId = null; seq = false; draw(); }
+    });
+    const tm = setInterval(() => { if (curId) { const on = P.isPlaying(); const b = now_.querySelector('[data-c="tog"]'); if (b && b.textContent !== (on ? '❚❚' : '▶')) draw(); } }, 1500); onClean(() => clearInterval(tm));
+    const cb = ref.child('items').on('value', s => { L = Object.entries(s.val() || {}).filter(([, v]) => v && v.t).sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0)); if (curId && idxOf(curId) < 0) curId = null; draw(); });
+    onClean(() => ref.child('items').off('value', cb));
+  }); }
+  // Radyo: listedeki bütün şarkılar sunucu saatine göre sırayla; ikinizde aynı şarkı, aynı saniye. Süresi bilinmeyen şarkı ilk çalınışta öğrenilip kaydedilir.
+  function radyo(){ openPage('📻 Bizim Radyomuz', (body, onClean) => {
+    let L = [], on = false, curKey = null, tm = null;
+    body.innerHTML = '<div class="pl-host" id="rdHost"></div><div id="rdUi"></div>';
+    const ui = $('#rdUi', body);
+    const P = mkPlayer($('#rdHost', body), { end:() => {}, fail:() => {}, dur:(s, d) => { const it = L.find(x => x[1] === s); if (it && srcOf(it[1]) !== 'it' && !(+it[1].d > 0)) M('liste/items/' + it[0] + '/d').set(Math.round(d)).catch(() => {}); }, blocked:() => toast('Radyoyu başlatmak için bir kez dokun') });
+    const at = () => { const tot = L.reduce((n, x) => n + durOf(x[1]), 0); if (!tot) return null; let t = (snow() / 1000) % tot; for (let i = 0; i < L.length; i++) { const d = durOf(L[i][1]); if (t < d) return { i, off:t }; t -= d; } return { i:0, off:0 }; };
+    const draw = () => {
+      if (!L.length) { ui.innerHTML = '<p class="mut center">Radyo ortak çalma listesindeki şarkıları çalar. Önce listeye şarkı ekleyin.</p><button class="btn pink full" data-mod="m-muzik:liste">🎶 Çalma listesine git</button>'; return; }
+      const p = at(), s = L[p.i][1], k = srcOf(s);
+      ui.innerHTML = `<div class="radio"><div class="rd-disc ${on ? 'spin' : ''}">${s.art ? `<img src="${esc(s.art)}" alt="">` : '📻'}</div><b>${esc(s.t)}</b><small class="mut">${SRC_IC[k]} ${esc(s.a || SRC_NM[k])}</small><button class="btn pink" id="rdOn">${on ? '⏸ Radyoyu kapat' : '▶ Radyoyu aç'}</button><p class="mut small center">İkiniz de açınca aynı anda aynı şarkıyı, aynı saniyede dinlersiniz.</p></div>
+        <div class="section-title" style="padding:10px 2px 6px">Sıradakiler</div>${[1, 2, 3].filter(n => n < L.length || L.length === 1 && n === 1).map(n => L[(p.i + n) % L.length][1]).map(x => `<p class="small">${SRC_IC[srcOf(x)]} ${esc(x.t)} · <span class="mut">${esc(x.a || '')}</span></p>`).join('')}`;
+      $('#rdOn', ui).onclick = () => { on = !on; if (on) { curKey = null; tune(); pushTo(PARTNER, { title:'📻 Bizim Radyomuz', body:`${nameOf(ME)} radyoyu açtı, sen de dinle`, tag:'muzik', url:'./' }); } else { P.pause(); curKey = null; } draw(); };
+    };
+    const tune = () => { if (!on || !L.length) return; const p = at(); const [id, s] = L[p.i], key = id + ':' + Math.floor(snow() / 1000 / L.reduce((n, x) => n + durOf(x[1]), 0));
+      if (key !== curKey) { curKey = key; if (playable(s)) P.play(s, p.off); else P.pause(); draw(); } };
+    const ref = M('liste/items'), cb = ref.on('value', sn => { L = Object.entries(sn.val() || {}).filter(([, v]) => v && v.t && playable(v)).sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0)); draw(); });
+    tm = setInterval(tune, 1000); onClean(() => { clearInterval(tm); P.destroy(); ref.off('value', cb); }); }); }
   function karaoke(){ page('🎤 Karaoke Odası', ({ body, ref, d }) => { const L = Object.entries(d.rec || {}).sort((a, b) => b[1].ts - a[1].ts);
     body.innerHTML = `<p class="mut small">Şarkıyı seç; önizleme hoparlörden çalarken sen söyle, kayıt ikinize kalsın. (Şarkı sözleri gösterilmez.)</p><div id="kaS"></div>${L.map(([id, x]) => `<div class="card">${songRow(x.song, '', 'ks-' + id)}<button class="btn sec full" data-pv="${esc(x.u)}" data-mus="kr-${esc(id)}" style="margin-top:6px"><span class="mp">▶</span> ${esc(nameOf(x.by))}'ın sesi</button></div>`).join('')}`;
     searchBox($('#kaS', body), async s => { let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio:Object.assign(audioCons(), { echoCancellation:true }) }); } catch(e) { toast('Mikrofon izni gerekli'); return; }

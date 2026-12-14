@@ -1,7 +1,7 @@
 'use strict';
 /* Test sürümü: /test/ klasöründen açılınca ayrı oda + ayrı yerel depolama kullanır, gerçek verilere dokunmaz */
 const TEST = /\/test\//.test(location.pathname);
-const APP_VERSION = '3.6.1';
+const APP_VERSION = '3.6.2';
 if (TEST) {
   const P = 'T:', sp = Storage.prototype, g = sp.getItem, st = sp.setItem, rm = sp.removeItem;
   sp.getItem = function(k){ return g.call(this, P + k); };
@@ -8377,4 +8377,27 @@ listenShared = function(){ _listenShared36(); R('streakFreeze').on('value', s =>
   if (window.ResizeObserver) new ResizeObserver(() => { const h = l.clientHeight; if (h !== lastH) { const was = atBottom; lastH = h; if (was && CHAT_OPEN) { pin(); requestAnimationFrame(pin); setTimeout(pin, 120); } } }).observe(l);
   const inp = $('#msgInput'); if (inp) { inp.addEventListener('pointerdown', () => { atBottom = l.scrollHeight - l.scrollTop - l.clientHeight < 80; }, true);
     inp.addEventListener('focus', () => { if (!atBottom) return; [60, 180, 350, 600].forEach(t => setTimeout(pin, t)); }); }
+})();
+
+/* =========================================================
+   3.6.2 — Android paylaşım menüsü: başka uygulamadan "Paylaş → Lilyum"
+   (SoundCloud, YouTube, Spotify linki → çalma listesine; diğer her şey → sohbete)
+   ========================================================= */
+(() => {
+  let sp; try { sp = new URLSearchParams(location.search); } catch(e) { return; }
+  const parts = ['share_title', 'share_text', 'share_url'].map(k => sp.get(k) || '').filter(Boolean);
+  if (!parts.length) return;
+  try { history.replaceState(null, '', location.pathname); } catch(e) {}
+  const all = parts.join(' ').trim(), m = all.match(/https?:\/\/[^\s<>"']+/i), link = m ? m[0] : '';
+  const music = /(youtube\.com|youtu\.be|soundcloud\.com|open\.spotify\.com|spotify\.link|spoti\.fi)\//i.test(link);
+  const iv = setInterval(() => { if (!ME) return; clearInterval(iv); setTimeout(() => {
+    openSheet(`<h3>📤 Lilyum'a paylaşıldı</h3><p class="small mut" style="word-break:break-all">${esc(all.slice(0, 300))}</p><div class="stack">
+      ${link ? `<button class="sheet-item" data-sh="pl">🎶 Ortak çalma listesine ekle${music ? '' : ' <small>(YouTube\'da aranır)</small>'}</button>` : ''}
+      <button class="sheet-item" data-sh="chat">💬 Sohbete yapıştır</button></div>`, b => {
+      b.onclick = e => { const x = e.target.closest('[data-sh]'); if (!x) return; closeSheet();
+        if (x.dataset.sh === 'pl') runMod('m-muzik', 'liste', link);
+        else { try { goTag('msg'); } catch(err) {} setTimeout(() => { const inp = $('#msgInput'); if (inp) { inp.value = (inp.value ? inp.value + ' ' : '') + all; inp.dispatchEvent(new Event('input', { bubbles:true })); inp.focus(); } }, 600); } };
+    });
+  }, 1200); }, 400);
+  setTimeout(() => clearInterval(iv), 120000);
 })();
