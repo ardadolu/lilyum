@@ -1,7 +1,7 @@
 'use strict';
 /* Test sürümü: /test/ klasöründen açılınca ayrı oda + ayrı yerel depolama kullanır, gerçek verilere dokunmaz */
 const TEST = /\/test\//.test(location.pathname);
-const APP_VERSION = '3.6.0';
+const APP_VERSION = '3.6.1';
 if (TEST) {
   const P = 'T:', sp = Storage.prototype, g = sp.getItem, st = sp.setItem, rm = sp.removeItem;
   sp.getItem = function(k){ return g.call(this, P + k); };
@@ -8368,4 +8368,13 @@ listenShared = function(){ _listenShared36(); R('streakFreeze').on('value', s =>
     B.forEach(([s, g]) => { const on = !!q || s === cur; [s, g].forEach(i => { const el = document.getElementById(i); if (el) el.classList.toggle('bc-hid', !on); }); const t = document.getElementById(s); if (t) t.classList.toggle('bc-title', !q); }); };
   bc.onclick = e => { const c = e.target.closest('[data-bc]'); if (!c) return; cur = c.dataset.bc; lsSet('dh_bcat', cur); apply(); const sc = $('.hub-scroll'); if (sc) sc.scrollTop = 0; };
   $('#gSearch input').addEventListener('input', apply); setTimeout(apply, 0); setTimeout(apply, 2500);
+})();
+// ---- Klavye açılınca son mesaj klavyenin hemen üstünde kalsın ----
+// Klavye açılırken liste küçülür; küçülmeden ÖNCE en alttaysak, küçüldükten sonra da en alta sabitlenir.
+(() => { const l = $('#msgList'); if (!l) return; let atBottom = true, lastH = l.clientHeight;
+  const pin = () => { l.scrollTop = l.scrollHeight; };
+  l.addEventListener('scroll', () => { if (l.clientHeight === lastH) atBottom = l.scrollHeight - l.scrollTop - l.clientHeight < 80; }, { passive:true });
+  if (window.ResizeObserver) new ResizeObserver(() => { const h = l.clientHeight; if (h !== lastH) { const was = atBottom; lastH = h; if (was && CHAT_OPEN) { pin(); requestAnimationFrame(pin); setTimeout(pin, 120); } } }).observe(l);
+  const inp = $('#msgInput'); if (inp) { inp.addEventListener('pointerdown', () => { atBottom = l.scrollHeight - l.scrollTop - l.clientHeight < 80; }, true);
+    inp.addEventListener('focus', () => { if (!atBottom) return; [60, 180, 350, 600].forEach(t => setTimeout(pin, t)); }); }
 })();
