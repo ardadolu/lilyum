@@ -1,7 +1,7 @@
 'use strict';
 /* Test sürümü: /test/ klasöründen açılınca ayrı oda + ayrı yerel depolama kullanır, gerçek verilere dokunmaz */
 const TEST = /\/test\//.test(location.pathname);
-const APP_VERSION = '3.3.0';
+const APP_VERSION = '3.3.1';
 if (TEST) {
   const P = 'T:', sp = Storage.prototype, g = sp.getItem, st = sp.setItem, rm = sp.removeItem;
   sp.getItem = function(k){ return g.call(this, P + k); };
@@ -119,7 +119,7 @@ function confetti(chars=['💖','💞','✨','💕','🌙','☀️'], n=36){
 let sheetCleanup = null;
 function openSheet(html, onMount){
   if (sheetCleanup) { try { sheetCleanup(); } catch(e){} sheetCleanup = null; }
-  const b = $('#sheetBody'); b.innerHTML = '<div class="sheet-grip"></div>' + html; b.onclick = null;
+  const b = $('#sheetBody'); b.innerHTML = '<div class="sheet-grip"></div>' + html; b.onclick = null; b.onchange = null; b.oninput = null;
   $('#sheet').classList.add('open');
   if (onMount) { const r = onMount(b); if (typeof r === 'function') sheetCleanup = r; }
 }
@@ -7988,7 +7988,7 @@ function openPrivacy3(){
     <hr><label class="sw-row"><span>Sessiz saatler <small class="mut">(arama ve SOS yine gelir)</small></span><input type="checkbox" id="qOn" ${q.on ? 'checked' : ''}></label>
     <div class="row2"><input type="time" id="qF" value="${esc(q.from || '23:30')}"><input type="time" id="qT" value="${esc(q.to || '08:00')}"></div>
     <hr><button class="btn danger full" id="pvOut">🚪 Tüm cihazlarımdan çıkış yap</button><p class="mut small">Kaybolan ya da başkasında kalan bir telefon varsa: bütün cihazlarındaki oturum kapanır, sonra yeniden giriş yaparsın.</p></div>`, b => {
-    const save = () => { R('privacy/' + ME).set({ noTyping:$('#pvT', b).checked || null, hideSeen:$('#pvS', b).checked || null }); R(`pushPrefs/${ME}/quiet`).set({ on:$('#qOn', b).checked || null, from:$('#qF', b).value || '23:30', to:$('#qT', b).value || '08:00' }); toast('Kaydedildi'); };
+    const save = () => { if (!$('#pvT', b)) return; R('privacy/' + ME).set({ noTyping:$('#pvT', b).checked || null, hideSeen:$('#pvS', b).checked || null }); R(`pushPrefs/${ME}/quiet`).set({ on:$('#qOn', b).checked || null, from:$('#qF', b).value || '23:30', to:$('#qT', b).value || '08:00' }); toast('Kaydedildi'); };
     b.onchange = save;
     armConfirm($('#pvOut', b), async () => { await R('forceOut/' + ME).set(TS); toast('Tüm cihazlardan çıkılıyor…'); }, 'Emin misin? Tekrar dokun');
   });
@@ -8136,7 +8136,7 @@ function openBubbleMenu(){
     <button class="sheet-item" data-bm="search">🔍 Sohbette bu kelimeyi ara</button>`, b => {
     let secs = 10;
     $('#bmG', b).onclick = e => { const x = e.target.closest('[data-s]'); if (!x) return; secs = +x.dataset.s; $$('#bmG button', b).forEach(y => y.classList.toggle('on', y === x)); };
-    b.addEventListener('click', e => {
+    const bmClick = e => {
       const v = e.target.closest('[data-van]'); if (v) { if (need()) return; sendMsg({ type:'text', text:t, expireAt:now() + +v.dataset.van }); toast('⏳ Süreli mesaj gönderildi'); done(); return; }
       const x = e.target.closest('[data-bm]'); if (!x) return; const k = x.dataset.bm;
       if (k === 'fx') { closeSheet(); openFxSheet(); return; }
@@ -8144,7 +8144,8 @@ function openBubbleMenu(){
       if (k === 'schedule') { closeSheet(); openScheduleSheet(); setTimeout(() => { const sc = $('#scT'); if (sc) sc.value = t; inp.value = ''; try { syncComposer(); saveDraft(); } catch(err) {} }, 120); return; }
       if (need()) return;
       const f = { type:k, text:t }; f[k] = true; if (k === 'ghost') f.ghostSecs = secs; sendMsg(f); done();
-    });
+    };
+    b.onclick = e => { if (e.target.closest('#bmG')) return; bmClick(e); };
   });
 }
 // "+" menüsü sadeleşti: mesaj biçimleri (hayalet, yapboz, bulanık, zamanla) yazarken büyüteçte; not/müzik notu ana sayfadaki notlarda
