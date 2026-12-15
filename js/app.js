@@ -1,7 +1,7 @@
 'use strict';
 /* Test sürümü: /test/ klasöründen açılınca ayrı oda + ayrı yerel depolama kullanır, gerçek verilere dokunmaz */
 const TEST = /\/test\//.test(location.pathname);
-const APP_VERSION = '3.6.2';
+const APP_VERSION = '3.6.3';
 if (TEST) {
   const P = 'T:', sp = Storage.prototype, g = sp.getItem, st = sp.setItem, rm = sp.removeItem;
   sp.getItem = function(k){ return g.call(this, P + k); };
@@ -8401,3 +8401,68 @@ listenShared = function(){ _listenShared36(); R('streakFreeze').on('value', s =>
   }, 1200); }, 400);
   setTimeout(() => clearInterval(iv), 120000);
 })();
+
+/* =========================================================
+   3.6.3 — MESAJ DÜĞÜMÜ TÜM CİHAZLARDA AYNI
+   Sorun: yeni bir cihaz (ör. tablet) mesajların yerini kendisi tahmin ediyordu.
+   Oda zamanla yeni bölümlerle dolunca tahmin yanlış düğüme düşebiliyor →
+   o cihazın mesajları başka yere yazılıyor, karşı tarafınkiler görünmüyor.
+   Çözüm: doğru yer config/msgPath'te ortak tutulur; yeni cihazlar onu kullanır.
+   Karar "en çok mesajı olan düğüm" kuralıyla verilir, yanlış kayıtlı cihaz kendini düzeltir.
+   ========================================================= */
+function msgScore(root, path){
+  let c;
+  if (path === '') c = Object.fromEntries(Object.entries(root || {}).filter(([k]) => !RESERVED.includes(k)));
+  else c = path.split('/').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), root);
+  if (!c || typeof c !== 'object') return 0;
+  let n = 0;
+  for (const v of Object.values(c)) if (isMsgObj(v)) { const w = whoIs(v.sender ?? v.from ?? v.user ?? v.author ?? v.username ?? v.name ?? ''); if (w === 'arda' || w === 'yagmur') n++; }
+  return n;
+}
+function bestMsgPath(root){
+  const cands = new Set(['']);
+  for (const [k, v] of Object.entries(root || {})) {
+    if (RESERVED.includes(k) || !v || typeof v !== 'object' || isMsgObj(v)) continue;
+    cands.add(k);
+    for (const [k2, v2] of Object.entries(v)) if (v2 && typeof v2 === 'object' && !isMsgObj(v2)) cands.add(k + '/' + k2);
+  }
+  let best = null, bn = 0;
+  for (const p of cands) { const n = msgScore(root, p); if (n > bn) { bn = n; best = p; } }
+  return { path: best, n: bn };
+}
+const _detectPath363 = detectPath;
+detectPath = function(root){ const b = bestMsgPath(root); return b.path !== null ? b.path : _detectPath363(root); };
+
+const _initMessages363 = initMessages;
+initMessages = async function(){
+  const readCache = () => { try { return JSON.parse(lsGet('dh_msgpath', 'null')); } catch(e) { return null; } };
+  let shared = null;
+  try { shared = (await R('config/msgPath').once('value')).val(); } catch(e){}
+  if (shared && typeof shared.path === 'string') {
+    const cur = readCache();
+    if (!cur || cur.path !== shared.path) {
+      if (cur) console.warn('[Lilyum] Bu cihazın mesaj düğümü düzeltildi:', cur.path, '→', shared.path);
+      lsSet('dh_msgpath', JSON.stringify({ path: shared.path, schema: shared.schema || {} }));
+      if (cur) setTimeout(() => toast('🔧 Sohbet bağlantısı düzeltildi'), 2500);
+    }
+  } else {
+    // Ortak kayıt yok: odayı bir kez tarayıp en çok mesajı olan düğümü seç
+    try {
+      const root = (await R('').once('value')).val() || {};
+      const cur = readCache(), best = bestMsgPath(root);
+      let pick = null;
+      if (best.path !== null) pick = best.path;
+      if (cur && typeof cur.path === 'string' && msgScore(root, cur.path) >= best.n) pick = cur.path;
+      if (pick !== null) {
+        const container = pick === '' ? Object.fromEntries(Object.entries(root).filter(([k]) => !RESERVED.includes(k))) : pick.split('/').reduce((o, k) => (o && o[k]), root);
+        const sch = { text:'text', sender:'sender', time:'timestamp', senderVal:{} };
+        const keep = Object.assign({}, SCHEMA, { senderVal: Object.assign({}, SCHEMA.senderVal) });
+        detectSchema(container); Object.assign(sch, SCHEMA, { senderVal: Object.assign({}, SCHEMA.senderVal) });
+        Object.assign(SCHEMA, keep);
+        if (!cur || cur.path !== pick) lsSet('dh_msgpath', JSON.stringify({ path: pick, schema: sch }));
+        await R('config/msgPath').transaction(x => x || { path: pick, schema: sch, by: ME, ts: Date.now() });
+      }
+    } catch(e) { console.warn('[Lilyum] Oda taranamadı, yerel kayıt kullanılıyor', e); }
+  }
+  return _initMessages363.apply(this, arguments);
+};
